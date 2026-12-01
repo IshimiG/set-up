@@ -13,7 +13,7 @@ import QtQuick
 //   pinta un Esqueleto en su sitio; si es más rápido no se ve nada (sin parpadeo).
 //
 // `cargada(item)` salta con la sección creada y antes de que se vea, para
-// dejarle encargos (Contenido.verEnRegistro, abrirNota).
+// dejarle encargos (Contenido.verEnRegistro).
 Item {
     id: raiz
 

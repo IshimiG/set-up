@@ -85,7 +85,7 @@ QtObject {
         }],
         [700, () => {
             const o = pasosOrden;
-            o.v.comprobar(o.ordenTira() === "inicio,tareas,clase,proyectos,servidor,registro,revisiones,notas,finanzas", "arrastre: la tira empieza en el orden de siempre", o.ordenTira());
+            o.v.comprobar(o.ordenTira() === "inicio,tareas,clase,proyectos,servidor,registro,revisiones,finanzas", "arrastre: la tira empieza en el orden de siempre", o.ordenTira());
             // Un clic sigue eligiendo la sección.
             o.v.seccion("clase");
         }],
@@ -117,20 +117,20 @@ QtObject {
         [300, () => {
             const o = pasosOrden;
             o.v.comprobar(o.v.contenidoRaiz().arrastrada === "servidor" && o.v.uno("huecoSeccion") !== null, "arrastre: mientras arrastra hay hueco en el destino");
-            o.v.comprobar(o.ordenTira() === "inicio,servidor,tareas,clase,proyectos,registro,revisiones,notas,finanzas", "arrastre: los demás se apartan", o.ordenTira());
+            o.v.comprobar(o.ordenTira() === "inicio,servidor,tareas,clase,proyectos,registro,revisiones,finanzas", "arrastre: los demás se apartan", o.ordenTira());
             o.v.captura("orden-arrastrando");
             o.ev.mouseRelease(o.zona, o.x0, o.py, Qt.LeftButton, Qt.NoModifier, -1);
         }],
         [300, () => {
             const o = pasosOrden;
             const c = o.v.contenidoRaiz();
-            o.v.comprobar(c.arrastrada === "" && o.ordenTira() === "inicio,servidor,tareas,clase,proyectos,registro,revisiones,notas,finanzas", "arrastre: al soltar se queda en su sitio", o.ordenTira());
+            o.v.comprobar(c.arrastrada === "" && o.ordenTira() === "inicio,servidor,tareas,clase,proyectos,registro,revisiones,finanzas", "arrastre: al soltar se queda en su sitio", o.ordenTira());
             o.v.comprobar(c.seccion === "inicio", "arrastre: soltar no cambia la sección elegida");
             o.v.comprobar(o.v.uno("huecoSeccion") === null, "arrastre: al soltar el hueco se va");
         }],
         [800, () => {
             const o = pasosOrden;
-            o.v.comprobar(o.guardado() === "inicio,servidor,tareas,clase,proyectos,registro,revisiones,notas,finanzas", "arrastre: el orden se guarda en secciones.json", String(o.guardado()));
+            o.v.comprobar(o.guardado() === "inicio,servidor,tareas,clase,proyectos,registro,revisiones,finanzas", "arrastre: el orden se guarda en secciones.json", String(o.guardado()));
             // Con una sección elegida por id, sigue siendo la misma.
             o.v.seccion("servidor");
         }],
@@ -143,12 +143,12 @@ QtObject {
         }],
         [100, () => {
             const o = pasosOrden;
-            o.v.comprobar(o.ordenTira() === "inicio,tareas,clase,proyectos,servidor,registro,revisiones,notas,finanzas", "orden: sin orden vuelve el de siempre");
-            o.v.contenidoRaiz().orden = ["finanzas", "zzz", "notas"];
+            o.v.comprobar(o.ordenTira() === "inicio,tareas,clase,proyectos,servidor,registro,revisiones,finanzas", "orden: sin orden vuelve el de siempre");
+            o.v.contenidoRaiz().orden = ["finanzas", "zzz", "servidor"];
         }],
         [300, () => {
             const o = pasosOrden;
-            o.v.comprobar(o.ordenTira() === "finanzas,notas,inicio,tareas,clase,proyectos,servidor,registro,revisiones", "orden: con un guardado parcial y un id desconocido, el resto al final", o.ordenTira());
+            o.v.comprobar(o.ordenTira() === "finanzas,servidor,inicio,tareas,clase,proyectos,registro,revisiones", "orden: con un guardado parcial y un id desconocido, el resto al final", o.ordenTira());
             o.v.contenidoRaiz().orden = [];
             // Como estaba, para los pasos que siguen.
             o.v.contenidoRaiz().shell.fijado = false;
