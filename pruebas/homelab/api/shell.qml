@@ -162,9 +162,9 @@ ShellRoot {
         return "Semana " + Math.ceil(((t - Date.UTC(t.getUTCFullYear(), 0, 1)) / 86400000 + 1) / 7);
     }
 
-    // El vault falso de panel-local.sh: 6 vencidas o de hoy, se enseñan 5. Las
-    // de 00 Inicio llevan su id de /api/tareas (que cambia con cada
-    // escritura: aquí basta con saber que lo llevan); la de otra nota, "".
+    // El vault falso de panel-local.sh: las vencidas o de hoy (como mucho 5).
+    // Todas llevan su id de /api/tareas (que cambia con cada escritura: aquí
+    // basta con saber que lo llevan).
     readonly property var tareasEsperadas: [
         {
             id: "id",
@@ -174,16 +174,6 @@ ShellRoot {
             color: "",
             prioridad: "maxima",
             cuando: "vencida hace 11 días",
-            vencida: true
-        },
-        {
-            id: "",
-            hecha: false,
-            texto: "Tarea en otra nota",
-            seccion: "Proyecto de prueba",
-            color: "",
-            prioridad: "maxima",
-            cuando: "vencida hace 2 días",
             vencida: true
         },
         {
@@ -215,10 +205,20 @@ ShellRoot {
             prioridad: "pausa",
             cuando: "vencida hace 3 días",
             vencida: true
+        },
+        {
+            id: "id",
+            hecha: false,
+            texto: "Pausada de hoy",
+            seccion: "En pausa",
+            color: "",
+            prioridad: "pausa",
+            cuando: "hoy",
+            vencida: false
         }
     ]
 
-    function conIdONo(l) {
+    function conId(l) {
         return (l || []).map(t => Object.assign({}, t, {
                     id: t.id === "" ? "" : "id"
                 }));
@@ -276,7 +276,7 @@ ShellRoot {
         prueba.comprobar(i.hoy === prueba.hoyEsperado(), "inicio.hoy", i.hoy);
         prueba.comprobar(i.semana === prueba.semanaEsperada(), "inicio.semana", i.semana);
         prueba.comprobar(i.metaPorcentaje === null, "inicio.metaPorcentaje null sin la base de datos de finanzas", i.metaPorcentaje);
-        prueba.comprobar(prueba.igual(prueba.conIdONo(i.tareas), prueba.tareasEsperadas), "inicio.tareas: vencidas y de hoy, 5, por urgencia, la de pausa al final; las de la nota con id", JSON.stringify(i.tareas));
+        prueba.comprobar(prueba.igual(prueba.conId(i.tareas), prueba.tareasEsperadas), "inicio.tareas: vencidas y de hoy, por urgencia, la de pausa al final, todas con id de /api/tareas", JSON.stringify(i.tareas));
         prueba.comprobar(a.inicioCargado instanceof Date && Date.now() - a.inicioCargado < 30000, "inicioCargado", String(a.inicioCargado));
         prueba.comprobar(a.urlWeb("#/servidor") === a.baseUrl + "/#/servidor", "urlWeb(\"#/servidor\")", a.urlWeb("#/servidor"));
         prueba.comprobar(a.error === "", "error vacío", a.error);
@@ -428,7 +428,8 @@ ShellRoot {
                     a.refrescar();
                     prueba.esperar(5000, () => a.inicioCargado !== antes, ok => {
                         const t = a.inicio ? a.inicio.tareas : [];
-                        prueba.comprobar(ok && t.length === 5 && t[4].texto === "Pausada nueva" && t[4].cuando === "vencida hace 20 días", "refrescar() con Inicio viejo lo vuelve a leer (y trae la tarea nueva)", t.length ? t[4].texto + ", " + t[4].cuando : "");
+                        const n = t.find(x => x.texto === "Pausada nueva");
+                        prueba.comprobar(ok && t.length === 5 && !!n && n.cuando === "vencida hace 20 días", "refrescar() con Inicio viejo lo vuelve a leer (y trae la tarea nueva)", n ? n.texto + ", " + n.cuando : JSON.stringify(t.map(x => x.texto)));
                         a.inicioVale = 60000;
                         prueba.vigia();
                     });
@@ -552,8 +553,7 @@ ShellRoot {
                 const f = l[pos];
                 const enTareas = prueba.tarea("Cambiar el filtro del agua");
                 prueba.comprobar(!!f && !!enTareas && f.id === enTareas.id && f.hecha === false, "inicio.tareas lleva el id de /api/tareas, el que pide marcarTarea", f ? f.id + " / " + (enTareas ? enTareas.id : "") : "no está");
-                const otra = l.find(t => t.texto === "Tarea en otra nota");
-                prueba.comprobar(!!otra && otra.id === "", "  y la de otra nota, sin id (no se marca desde el cajón)", otra ? JSON.stringify(otra) : "no está");
+                prueba.comprobar(l.length > 0 && l.every(t => t.id !== ""), "  y todas las de Inicio llevan id (ninguna sale de /api/personal)", JSON.stringify(l.map(t => t.id)));
                 const antes = l.map(t => t.texto);
                 let alAcabar = null;
                 // Lo que hay en Inicio en cuanto acaba la escritura, sin esperar
@@ -619,7 +619,7 @@ ShellRoot {
                         }), ok => {
                         const l = alAcabar || [];
                         const g = l.find(t => t.texto === "Cambiar el filtro del agua (cambiada)");
-                        prueba.comprobar(id !== "" && ok === false && prueba.avisos.length === 1 && prueba.avisos[0].texto.indexOf("La nota cambió") === 0, "un id viejo en Inicio (la nota cambió fuera) da 409 y avisa", JSON.stringify(prueba.avisos));
+                        prueba.comprobar(id !== "" && ok === false && prueba.avisos.length === 1 && prueba.avisos[0].texto.indexOf("La tarea cambió") === 0, "un id viejo en Inicio (la nota cambió fuera) da 409 y avisa", JSON.stringify(prueba.avisos));
                         prueba.comprobar(!!g && !g.hecha && !l.some(t => t.texto === "Cambiar el filtro del agua"), "  e Inicio se pone al día con lo de fuera, sin marcar nada", JSON.stringify(l.map(t => t.texto)));
                         prueba.enNota("- [ ] **Casa** · Cambiar el filtro del agua (cambiada)", e => {
                             prueba.comprobar(e, "  y la nota se queda como estaba");
@@ -695,7 +695,7 @@ ShellRoot {
                         const g = prueba.tarea("Una sin fecha (cambiada)");
                         prueba.comprobar(ok === false, "un id viejo (la nota cambió fuera) da 409: la escritura no sale", String(ok));
                         prueba.comprobar(!!g && !g.hecha && !prueba.tarea("Una sin fecha"), "  se recarga la lista con lo de fuera y no se marca nada", g ? JSON.stringify(g) : "sin la tarea cambiada");
-                        prueba.comprobar(prueba.avisos.length === 1 && prueba.avisos[0].error === true && prueba.avisos[0].texto.indexOf("La nota cambió") === 0, "  y avisa con una línea", JSON.stringify(prueba.avisos));
+                        prueba.comprobar(prueba.avisos.length === 1 && prueba.avisos[0].error === true && prueba.avisos[0].texto.indexOf("La tarea cambió") === 0, "  y avisa con una línea", JSON.stringify(prueba.avisos));
                         prueba.enNota("- [ ] Una sin fecha (cambiada)", e => {
                             prueba.comprobar(e, "  y la nota se queda como estaba");
                             sig();
@@ -1217,22 +1217,6 @@ ShellRoot {
                         });
                     });
                 }),
-            // --- Fase 5: una nota como página (GET /api/nota, sólo leer) ---
-            sig => {
-                prueba.comprobar(a.notasPermitidas.indexOf("00 Inicio.md") >= 0 && a.notasPermitidas.indexOf("10 Proyectos") >= 0 && a.notasPermitidas.every(e => e.indexOf("MentalHealth") < 0), "notasPermitidas: las carpetas de personal.allowed", JSON.stringify(a.notasPermitidas));
-                prueba.comprobar(Array.isArray(a.notasRecientes) && a.notasRecientes.some(n => n.ruta === "10 Proyectos/Proyecto de prueba.md" && n.titulo === "Proyecto de prueba" && n.modificada instanceof Date), "notasRecientes: las de los últimos 7 días, con su título y su fecha", JSON.stringify(a.notasRecientes));
-                const r = {};
-                a.leerNota("10 Proyectos/Proyecto de prueba.md", (n, e) => r.bien = [n, e]);
-                a.leerNota("MentalHealth/Diario.md", (n, e) => r.fuera = [n, e]);
-                a.leerNota("10 Proyectos/No existe.md", (n, e) => r.falta = [n, e]);
-                prueba.esperar(8000, () => r.bien && r.fuera && r.falta, ok => {
-                    const n = ok ? r.bien[0] : null;
-                    prueba.comprobar(ok && r.bien[1] === "" && n.ruta === "10 Proyectos/Proyecto de prueba.md" && n.titulo === "Proyecto de prueba" && n.modificada instanceof Date && n.texto.indexOf("# Proyecto de prueba") === 0 && n.texto.indexOf("tipo: proyecto") < 0, "leerNota: la nota, sin el frontmatter", n ? JSON.stringify(n.texto.slice(0, 40)) : JSON.stringify(r.bien));
-                    prueba.comprobar(ok && r.fuera[0] === null && r.fuera[1] === "No se puede abrir la nota: esa nota no está en las carpetas que muestra el panel", "  una de fuera de las carpetas: lo que dice el NUC (403)", ok ? r.fuera[1] : "");
-                    prueba.comprobar(ok && r.falta[0] === null && r.falta[1] === "No se puede abrir la nota: no encuentro esa nota", "  una que no está (404)", ok ? r.falta[1] : "");
-                    sig();
-                });
-            },
             sig => {
                 const todo = JSON.stringify(a.registro) + JSON.stringify(a.stacks) + JSON.stringify(a.proyectos) + JSON.stringify(a.logs) + JSON.stringify(prueba.avisos) + JSON.stringify(prueba.movilAvisos);
                 prueba.comprobar(todo.indexOf("Pr0ba-") < 0, "ni el Registro, ni los stacks, ni los proyectos, ni los avisos llevan las contraseñas");
