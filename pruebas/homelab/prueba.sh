@@ -13,10 +13,6 @@
 #
 #   pruebas/homelab/prueba.sh            la prueba, y la carpeta se borra
 #   pruebas/homelab/prueba.sh --guardar  la deja, para mirar las capturas
-#
-# Con PRUEBA_NOTA_REAL, Notas abre además esa nota del vault de verdad (sólo
-# leer, y sólo de las carpetas que abre el NUC; PRUEBA_VAULT, ~/Notes si no):
-#   PRUEBA_NOTA_REAL="30 Áreas/Servidor/26-panel-escritorio.md" pruebas/homelab/prueba.sh --guardar
 set -e
 
 aqui=$(dirname "$(readlink -f "$0")")

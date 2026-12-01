@@ -16,8 +16,7 @@ import "OrdenLogica.js" as OrdenLogica
 //
 // Este fichero solo reparte: la tira de secciones, la cabecera y el aviso de
 // abajo. Cada sección vive en el suyo: Inicio (aquí, con Habitos.qml), Tareas.qml,
-// Clase.qml, Proyectos.qml, Servidor.qml, Registro.qml, Revisiones.qml, Finanzas.qml
-// y Notas.qml. Se crean
+// Clase.qml, Proyectos.qml, Servidor.qml, Registro.qml, Revisiones.qml y Finanzas.qml. Se crean
 // una vez y solo se esconden al cambiar de sección, para que no pierdan lo que
 // tenían abierto.
 Item {
@@ -116,13 +115,6 @@ Item {
             nombre: "Revisiones",
             fase: 5,
             web: "#/revisiones"
-        },
-        {
-            id: "notas",
-            icono: "",
-            nombre: "Notas",
-            fase: 5,
-            web: "#/"
         },
         {
             id: "finanzas",
@@ -279,7 +271,7 @@ Item {
     }
 
     // Las secciones que ya están hechas; las demás dicen en qué fase llegan.
-    readonly property var hechas: ["inicio", "tareas", "clase", "proyectos", "servidor", "registro", "revisiones", "finanzas", "notas"]
+    readonly property var hechas: ["inicio", "tareas", "clase", "proyectos", "servidor", "registro", "revisiones", "finanzas"]
 
     // Cómo se abre un enlace en el navegador. La prueba lo sustituye por otra
     // cosa, para no abrir nada de verdad.
@@ -315,33 +307,12 @@ Item {
     // Lo que se pidió a una sección que aún no existía, se le entrega al crearla
     // (SeccionPerezosa.cargada), antes de que se vea.
     property var registroPendiente: null
-    property var notaPendiente: null
 
     function entregarRegistro(item) {
         const p = contenido.registroPendiente;
         contenido.registroPendiente = null;
         if (p)
             item.enfocar(p.entrada);
-    }
-
-    function entregarNotas(item) {
-        const p = contenido.notaPendiente;
-        contenido.notaPendiente = null;
-        if (p)
-            item.abrir(p.ruta, p.cabecera);
-    }
-
-    // Una nota del vault como página (Notas.qml), desde Inicio o desde
-    // cualquier sección que tenga un [[enlace]]: abrirNota(ruta, cabecera).
-    function abrirNota(ruta, cabecera) {
-        if (lazy_notas.item)
-            lazy_notas.item.abrir(ruta, cabecera || "");
-        else
-            contenido.notaPendiente = {
-                "ruta": ruta,
-                "cabecera": cabecera || ""
-            };
-        contenido.seccion = "notas";
     }
 
     // --- Piezas -------------------------------------------------------------
@@ -695,29 +666,6 @@ Item {
                             anchors.fill: parent
                             shell: contenido.shell
                             lineaConexion: contenido.conectado ? "" : contenido.textoConexion()
-                        }
-                    }
-                }
-
-                SeccionPerezosa {
-                    id: lazy_notas
-
-                    anchors.fill: parent
-                    actual: contenido.seccion === "notas"
-                    variante: "filas"
-                    asincrono: contenido.cargaAsincrona
-                    retardoDescarga: contenido.retardoDescarga
-                    retardoEsqueleto: contenido.retardoEsqueleto
-                    esperando: false
-                    onCargada: item => contenido.entregarNotas(item)
-                    componente: Component {
-                        Notas {
-                            objectName: "seccionNotas"
-                            anchors.fill: parent
-                            shell: contenido.shell
-                            desplegado: contenido.desplegado
-                            lineaConexion: contenido.conectado ? "" : contenido.textoConexion()
-                            onAbrirEnlace: url => contenido.abrirEnlace(url)
                         }
                     }
                 }
@@ -1176,16 +1124,13 @@ Item {
 
                             // Cada tarjeta lleva su casilla, como las de Tareas: marcarTarea
                             // con el id de la tarea. Al marcarla se queda en su sitio,
-                            // tachada, para poder desmarcarla. Las de otras notas no tienen
-                            // id ni casilla: se marcan en la nota (en la web también son de
-                            // solo lectura).
+                            // tachada, para poder desmarcarla.
                             delegate: Rectangle {
                                 id: tarjeta
 
                                 required property var modelData
                                 required property int index
                                 readonly property bool hecha: tarjeta.modelData.hecha === true
-                                readonly property bool marcable: (tarjeta.modelData.id || "") !== ""
 
                                 objectName: "tarjetaInicio"
                                 Layout.fillWidth: true
@@ -1260,8 +1205,7 @@ Item {
                                     }
                                 }
 
-                                // A la derecha, la casilla; en las de otra nota, el
-                                // icono de una nota (nf-fa-file_text_o) en su sitio.
+                                // A la derecha, la casilla.
                                 Item {
                                     id: marca
 
@@ -1274,39 +1218,15 @@ Item {
                                     Casilla {
                                         objectName: "casillaInicio"
                                         anchors.centerIn: parent
-                                        visible: tarjeta.marcable
                                         lado: 22
                                         marcada: tarjeta.hecha
                                         tinte: contenido.colorPrioridad(tarjeta.modelData.prioridad)
                                         enabled: !contenido.api.tareasOcupado
                                         onActivado: contenido.api.marcarTarea(tarjeta.modelData.id, !tarjeta.hecha)
                                     }
-
-                                    Text {
-                                        anchors.centerIn: parent
-                                        visible: !tarjeta.marcable
-                                        text: ""
-                                        color: Theme.faint
-                                        font.family: Theme.font
-                                        font.pixelSize: 13
-                                    }
                                 }
                             }
                         }
-                    }
-
-                    // Las notas cambiadas esta semana (fase 5), al final, como en la
-                    // web; un clic la abre en Notas.
-                    NotasRecientes {
-                        id: recientesInicio
-
-                        objectName: "recientesInicio"
-                        Layout.fillWidth: true
-                        visible: recientesInicio.vistas.length > 0
-                        lista: contenido.api ? contenido.api.notasRecientes : null
-                        maximo: 5
-                        decirVacio: false
-                        onAbrir: ruta => contenido.abrirNota(ruta, "")
                     }
                 }
             }

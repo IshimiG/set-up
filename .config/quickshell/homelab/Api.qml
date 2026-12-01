@@ -85,11 +85,10 @@ Scope {
     readonly property var servidor: p.servidor
     // { hoy, semana, metaPorcentaje, tareas }, o null sin cargar. Las tareas
     // son las abiertas vencidas y las de hoy, como mucho 5, de la más urgente
-    // a la menos, y en su sitio las de 00 Inicio que se han hecho hoy (para
-    // poder desmarcarlas): { id, hecha, texto, seccion, color, prioridad,
-    // cuando, vencida }. id es el de «tareas», el que pide marcarTarea, y ""
-    // en las de otras notas, que no se marcan desde el cajón. La meta es solo
-    // el %, nunca una cantidad (E11).
+    // a la menos, y en su sitio las que se han hecho hoy (para poder
+    // desmarcarlas): { id, hecha, texto, seccion, color, prioridad, cuando,
+    // vencida }. id es el de «tareas», el que pide marcarTarea. Todas salen de
+    // /api/tareas. La meta es solo el %, nunca una cantidad (E11).
     readonly property var inicio: p.inicio
     // Cuándo se leyó inicio por última vez (Date), o null.
     readonly property var inicioCargado: p.inicioCargado
@@ -97,7 +96,7 @@ Scope {
     readonly property string error: p.error
 
     // --- Fase 3: tareas, hábitos y Aules --------------------------------------
-    // Las tareas de 00 Inicio.md, o null sin cargar:
+    // Las tareas del panel (GET /api/tareas), o null sin cargar:
     //   { habilitado, error, version, hoy ("2026-10-20"), areas: [texto],
     //     secciones: [{ id, titulo, color ("#rrggbb" o ""), pausa,
     //                   tareas: [tarea] }] }
@@ -136,7 +135,7 @@ Scope {
     readonly property var clase: p.clase
 
     // --- Fase 4: proyectos, servidor y registro -------------------------------
-    // Los proyectos de las notas, los de /api/personal (que ya se lee para
+    // Los proyectos del panel, los de /api/personal (que ya se lee para
     // Inicio), en el orden del NUC (estado, prioridad, actualizado), o null sin
     // cargar:
     //   [{ ruta, titulo, tipo ("proyecto" o "subproyecto"), padre (la ruta del
@@ -145,7 +144,7 @@ Scope {
     //      (el siguiente paso es el bloque del panel, el que se edita; si no,
     //      sale de la sección de la nota), repo ("dueño/nombre" o ""), progreso
     //      (0–100 o null) }]
-    // Vacía si el panel no tiene el vault.
+    // Vacía si el panel no tiene proyectos.
     readonly property var proyectos: p.proyectos
     // Hay una escritura de proyecto en camino: otra espera en cola a que acabe.
     readonly property bool proyectosOcupado: p.escribiendoProyecto
@@ -388,9 +387,8 @@ Scope {
         property bool primeraLista: true
 
         property bool cargandoInicio: false
-        // Lo último de /api/personal y de /api/tareas, tal como llegó: las
-        // tareas de Inicio se vuelven a sacar de aquí con cada lista nueva.
-        property var personalInicio: null
+        // Lo último de /api/tareas, tal como llegó: las tareas de Inicio se
+        // vuelven a sacar de aquí con cada lista nueva.
         property var ultimasTareas: null
 
         // Fase 3. Cada lectura y cada escritura de tareas lleva un número de
@@ -971,8 +969,7 @@ Scope {
 
     // --- Inicio -------------------------------------------------------------------
     // Lo mismo que el Inicio de la web: la fecha y la semana de /api/personal,
-    // las tareas vencidas y las de hoy de /api/tareas (00 Inicio.md) y de
-    // /api/personal (las de otras notas), y el % de la meta de
+    // las tareas vencidas y las de hoy de /api/tareas, y el % de la meta de
     // /api/finanzas/resumen, que no trae cantidades. No se empuja por los
     // eventos: se lee al conectar y al abrir el cajón, si tiene más de 60 s.
 
@@ -1026,7 +1023,6 @@ Scope {
         // Solo el %; el resto del resumen ni se mira.
         const fin = api.leerJSON(r.finanzas);
         const meta = fin && fin.enabled && fin.ready && isFinite(fin.porcentaje) ? Math.round(fin.porcentaje) : null;
-        p.personalInicio = personal;
         // Si mientras tanto ha llegado otra lista de tareas (una escritura,
         // una lectura), se usa esa: esta pudo leerse antes, y sus id ya no
         // valdrían para marcar.
@@ -1035,7 +1031,7 @@ Scope {
             hoy: api.textoHoy(personal.today),
             semana: api.textoSemana(personal.isoWeek),
             metaPorcentaje: meta,
-            tareas: api.tareasDeInicio(lista, personal)
+            tareas: api.tareasDeInicio(lista)
         };
         p.inicioCargado = new Date();
         api.bien();
@@ -1094,7 +1090,7 @@ Scope {
     // La prioridad que tiene hoy una tarea abierta: la del panel, que la sube
     // a medida que se acerca la fecha (a media a 7 días o menos, a alta a 3, a
     // máxima a 1 o vencida) sin bajarla nunca. /api/tareas ya la trae
-    // («effective»); para las de otras notas se calcula igual.
+    // («effective»); la de una tarea hecha, que el panel no sube, se calcula igual.
     function efectiva(prio, n) {
         if (n === null)
             return prio || "";
@@ -1116,19 +1112,17 @@ Scope {
     }
 
     // tareas es lo de /api/tareas (o la respuesta de una escritura, que es lo
-    // mismo) y personal, lo de /api/personal.
-    function tareasDeInicio(tareas, personal) {
-        const hoyT = api.diaNum(tareas.today) ?? api.diaNum(personal.today) ?? api.hoyLocal();
-        const hoyP = api.diaNum(personal.today) ?? hoyT;
+    // mismo).
+    function tareasDeInicio(tareas) {
+        const hoy = api.diaNum(tareas.today) ?? api.hoyLocal();
         const lista = [];
-        // id: el de /api/tareas, o "" si es de otra nota.
-        const meter = (t, hoy, eff, pausa, seccion, color, fuente, ruta, id) => {
+        const meter = (t, eff, pausa, seccion, color, id) => {
             const d = api.diaNum(t.due);
             let vencida = false;
             if (t.done) {
-                // Hecha: solo si es de 00 Inicio, se hizo hoy y estaba aquí
-                // (vencía hoy o antes), para poder desmarcarla.
-                if (id === "" || api.diaNum(t.doneDate) !== hoy || d === null || d > hoy)
+                // Hecha: solo si se hizo hoy y estaba aquí (vencía hoy o
+                // antes), para poder desmarcarla.
+                if (api.diaNum(t.doneDate) !== hoy || d === null || d > hoy)
                     return;
             } else {
                 vencida = !!t.overdue || (d !== null && d < hoy);
@@ -1137,8 +1131,8 @@ Scope {
             }
             lista.push({
                 // Primero lo que no está en pausa; después, la prioridad de
-                // hoy, la fecha y el orden de las notas (00 Inicio delante).
-                orden: [pausa ? 1 : 0, eff in api.rangoPrio ? api.rangoPrio[eff] : 5, t.due || "9999", fuente, ruta, t.line || 0],
+                // hoy, la fecha y el orden del panel.
+                orden: [pausa ? 1 : 0, eff in api.rangoPrio ? api.rangoPrio[eff] : 5, t.due || "9999", t.line || 0],
                 tarea: {
                     id: id,
                     hecha: !!t.done,
@@ -1162,16 +1156,9 @@ Scope {
                 // El NUC no sube la prioridad de una hecha: se calcula como si
                 // siguiera abierta, para que no cambie de sitio al marcarla.
                 const d = api.diaNum(t.due);
-                const eff = t.done ? api.efectiva(t.priority || "", d === null ? null : d - hoyT) : t.effective || t.priority || "";
-                meter(t, hoyT, eff, s.id === "en-pausa", seccion, s.color, 0, "", String(t.id || ""));
+                const eff = t.done ? api.efectiva(t.priority || "", d === null ? null : d - hoy) : t.effective || t.priority || "";
+                meter(t, eff, s.id === "en-pausa", seccion, s.color, String(t.id || ""));
             }
-        }
-        for (const t of personal.tasks || []) {
-            if (t.path === "00 Inicio.md" || t.done)
-                continue;
-            const d = api.diaNum(t.due);
-            const nota = String(t.path || "").split("/").pop().replace(/\.md$/, "");
-            meter(t, hoyP, api.efectiva(t.priority || "", d === null ? null : d - hoyP), false, nota, "", 1, String(t.path || ""), "");
         }
         lista.sort((a, b) => {
             for (let i = 0; i < a.orden.length; i++) {
@@ -1198,8 +1185,8 @@ Scope {
     // --- Fase 3: tareas -------------------------------------------------------
     // Lo mismo que la tarjeta de tareas de la web: /api/tareas se lee entero, y
     // cada escritura contesta con la lista entera, que sustituye a la anterior.
-    // Un 409 quiere decir que 00 Inicio.md cambió por otro lado (Obsidian, la
-    // web): trae la lista como está ahora, y aquí se recarga y se avisa, sin
+    // Un 409 quiere decir que las tareas cambiaron por otro lado (la web, el
+    // móvil): trae la lista como está ahora, y aquí se recarga y se avisa, sin
     // volver a mandar nada.
 
     readonly property var prioServidor: ({
@@ -1276,9 +1263,9 @@ Scope {
         // Las tareas de Inicio salen de la misma lista: se ponen al día a la
         // vez, con los id nuevos, para que su casilla se pueda volver a pulsar
         // sin un 409.
-        if (p.inicio && p.personalInicio)
+        if (p.inicio)
             p.inicio = Object.assign({}, p.inicio, {
-                tareas: api.tareasDeInicio(d, p.personalInicio)
+                tareas: api.tareasDeInicio(d)
             });
     }
 
@@ -1471,7 +1458,7 @@ Scope {
                 else
                     api.cargarTareas();
                 p.inicioCargado = null;
-                api.aviso("La nota cambió en tus notas; he recargado las tareas y no he cambiado nada.", true);
+                api.aviso("La tarea cambió en el panel; he recargado las tareas y no he cambiado nada.", true);
                 fin(false);
             } else if (estado === 401) {
                 api.noAutorizado();
@@ -1630,7 +1617,7 @@ Scope {
     }
 
     // Una lectura o un evento «clase». Si una actualización que estaba en
-    // marcha acaba, el cruce con 00 Inicio.md pudo cambiar las tareas.
+    // marcha acaba, el cruce pudo cambiar las tareas.
     function aplicarClase(d) {
         const estaba = p.clase && p.clase.ejecutando;
         p.clase = api.claseDe(d);
@@ -1706,8 +1693,8 @@ Scope {
     // --- Fase 4: proyectos -------------------------------------------------------
     // Los proyectos llegan con /api/personal (juntarInicio). Se editan como en
     // la web, con POST /api/proyectos { path, antes, nuevo }: «antes» es lo que
-    // se veía de cada campo que se cambia, y si la nota cambió mientras tanto
-    // (Obsidian, la web) el NUC no escribe nada y contesta 409 con el proyecto
+    // se veía de cada campo que se cambia, y si el proyecto cambió mientras tanto
+    // (la web) el NUC no escribe nada y contesta 409 con el proyecto
     // como está ahora, que sustituye al de aquí.
 
     function proyectoDe(x) {
@@ -2621,75 +2608,6 @@ Scope {
                 });
         });
         o.running = true;
-    }
-
-    // --- Fase 5: notas como página -------------------------------------------------
-    // Una nota del vault para leer en el cajón (Notas.qml), con GET
-    // /api/nota?ruta=…, como la página de nota de la web (#/nota/<ruta>). El
-    // NUC sólo abre las de las carpetas que enseña el Inicio personal
-    // (personal.allowed): fuera de ellas, 403. Sólo se lee, nunca se escribe.
-    // Las carpetas y las notas recientes llegan con /api/personal, que ya se
-    // lee para Inicio (juntarInicio).
-
-    // Las carpetas (y notas sueltas) de las que se puede abrir una nota, de
-    // personal.allowed: ["00 Inicio.md", "10 Proyectos", …]. [] hasta leer
-    // Inicio; sin ellas, ningún [[enlace]] se puede abrir (como en la web).
-    readonly property var notasPermitidas: p.personalInicio && Array.isArray(p.personalInicio.allowed) ? p.personalInicio.allowed.map(String) : []
-    // Las notas cambiadas en los últimos 7 días, de la más nueva a la más
-    // vieja (personal.recent): [{ ruta, titulo, modificada (Date o null) }].
-    // null hasta leer Inicio.
-    readonly property var notasRecientes: {
-        const per = p.personalInicio;
-        if (!per)
-            return null;
-        if (per.vault === false)
-            return [];
-        return (Array.isArray(per.recent) ? per.recent : []).map(n => ({
-                    ruta: String(n.path || ""),
-                    titulo: String(n.title || ""),
-                    modificada: api.fecha(n.modified)
-                })).filter(n => n.ruta !== "");
-    }
-
-    // alAcabar(nota, error), siempre una vez: nota es { ruta, titulo,
-    // modificada (Date o null), texto (el Markdown sin el frontmatter) } y
-    // error "", o nota null y error lo que pasa, en una línea.
-    function leerNota(ruta, alAcabar) {
-        if (p.clave === "") {
-            alAcabar(null, "No hay conexión con el NUC.");
-            return;
-        }
-        const gen = p.generacion;
-        api.pedir("GET", "/api/nota?ruta=" + encodeURIComponent(String(ruta)), undefined, (estado, texto) => {
-            if (gen !== p.generacion) {
-                alAcabar(null, "La conexión ha cambiado mientras se leía la nota.");
-                return;
-            }
-            if (estado === 401) {
-                api.noAutorizado();
-                alAcabar(null, "El NUC no acepta la contraseña de este equipo.");
-                return;
-            }
-            const d = estado === 200 ? api.leerJSON({
-                estado: estado,
-                texto: texto
-            }) : null;
-            if (!d || typeof d.texto !== "string") {
-                // El NUC contesta los errores de /api/nota en texto, no en JSON:
-                // «esa nota no está en las carpetas que muestra el panel», «no
-                // encuentro esa nota»…
-                const motivo = estado === 0 ? "el NUC no contesta" : (estado !== 200 && api.primeraLinea(texto) ? api.primeraLinea(texto) : "HTTP " + estado);
-                alAcabar(null, "No se puede abrir la nota: " + motivo);
-                return;
-            }
-            api.bien();
-            alAcabar({
-                ruta: String(d.ruta || ruta),
-                titulo: String(d.titulo || String(ruta).split("/").pop().replace(/\.md$/i, "")),
-                modificada: api.fecha(d.modificada),
-                texto: d.texto
-            }, "");
-        });
     }
 
     // --- Fase 5: finanzas -----------------------------------------------------------------
