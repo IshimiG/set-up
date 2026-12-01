@@ -3,7 +3,7 @@ import QtQuick
 // Una Api.qml falsa para la prueba: cumple el contrato de las fases 2, 3 y 4
 // entero (propiedades, señales y funciones) con datos inventados. La prueba
 // cambia las propiedades a mano, y las llamadas a refrescar/marcarVista, las
-// escrituras de tareas, hábitos, Aules y proyectos, y las acciones de Docker
+// escrituras de tareas, hábitos, Aules y proyectos
 // quedan apuntadas.
 //
 // Las tareas, los hábitos y Aules son un «servidor» de mentira con estado: una
@@ -17,7 +17,6 @@ QtObject {
     property string conexion: "conectado"
     property string usuario: "portatil"
     property var permisos: ({
-            acciones_docker: true,
             login_traderepublic: true
         })
     property var alertas: [
@@ -545,23 +544,10 @@ QtObject {
     }
 
     // --- Fase 4 ---------------------------------------------------------------
-    // Un servidor con estado, como el del NUC: una acción aceptada pone el
-    // contenedor (o el stack) en «ocupado» y, un momento después, llega su
-    // «result» (resultado y aviso) y su línea en el Registro. La palabra de
-    // confirmación se comprueba aquí también.
+    // Un servidor solo para ver: los stacks y sus contenedores, sin acciones.
 
-    signal resultado(var r)
-
-    readonly property bool puedeDocker: api.permisos !== null && api.permisos.acciones_docker === true
     property string dockerError: ""
-    readonly property var nombresAccion: ({
-            start: "Arrancar",
-            stop: "Parar",
-            restart: "Reiniciar",
-            up: "Levantar",
-            update: "Actualizar",
-            down: "Bajar"
-        })
+    property string urlGlance: ""
 
     function cont(nombre, servicio, stack, estado, extra) {
         return Object.assign({
@@ -577,213 +563,38 @@ QtObject {
             reinicios: 0,
             unUso: false,
             puertos: [],
-            critico: false,
-            ocupado: "",
-            acciones: {
-                start: "",
-                stop: "",
-                restart: ""
-            }
+            critico: false
         }, extra || {});
     }
 
     readonly property var stacksBase: [
         {
             nombre: "homelab",
-            gestionado: true,
-            protegido: false,
-            ocupado: "",
-            acciones: {
-                up: "",
-                stop: "homelab",
-                down: "homelab",
-                update: "homelab"
-            },
             contenedores: [api.cont("caddy", "caddy", "homelab", "running", {
                     salud: "healthy",
-                    critico: true,
-                    acciones: {
-                        start: "",
-                        stop: "caddy",
-                        restart: ""
-                    }
+                    critico: true
                 }), api.cont("vaultwarden", "vaultwarden", "homelab", "exited", {
                     codigo: 1
                 })]
         },
         {
             nombre: "sync",
-            gestionado: true,
-            protegido: false,
-            ocupado: "",
-            acciones: {
-                up: "",
-                stop: "",
-                down: "sync",
-                update: "sync"
-            },
             contenedores: [api.cont("syncthing", "syncthing", "sync", "running"), api.cont("syncthing-relay", "relay", "sync", "exited")]
         },
         {
             nombre: "immich",
-            gestionado: true,
-            protegido: true,
-            ocupado: "",
-            acciones: {
-                up: "immich",
-                stop: "immich"
-            },
             contenedores: [api.cont("immich_server", "immich-server", "immich", "running", {
-                    salud: "unhealthy",
-                    acciones: {
-                        start: "immich",
-                        stop: "immich",
-                        restart: "immich"
-                    }
+                    salud: "unhealthy"
                 })]
         },
         {
             nombre: "",
-            gestionado: false,
-            protegido: false,
-            ocupado: "",
-            acciones: {},
             contenedores: [api.cont("pdftotext-prueba", "pdftotext-prueba", "", "running", {
-                    unUso: true,
-                    acciones: {}
+                    unUso: true
                 })]
         }
     ]
-    // Lo que está en marcha: { "contenedor:caddy": "restart" }.
-    property var ocupados: ({})
-    readonly property var stacks: api.stacksBase.map(st => Object.assign({}, st, {
-                ocupado: api.ocupados["stack:" + st.nombre] || "",
-                acciones: api.puedeDocker ? st.acciones : {},
-                contenedores: st.contenedores.map(c => Object.assign({}, c, {
-                            ocupado: api.ocupados["contenedor:" + c.nombre] || api.ocupados["stack:" + st.nombre] || "",
-                            acciones: api.puedeDocker ? c.acciones : {}
-                        }))
-            }))
-
-    property var acciones: []
-    property var pendiente: null
-
-    function accionDocker(tipo, nombre, accion, confirmacion, alAcabar) {
-        const que = api.nombresAccion[accion] + " · " + nombre;
-        if (!api.puedeDocker) {
-            api.aviso(que + ": el usuario " + api.usuario + " no tiene acciones de Docker", true);
-            alAcabar(false);
-            return;
-        }
-        api.acciones = api.acciones.concat([
-            {
-                tipo: tipo,
-                nombre: nombre,
-                accion: accion,
-                confirmacion: confirmacion
-            }
-        ]);
-        let palabra = "";
-        for (const st of api.stacksBase) {
-            if (tipo === "stack" && st.nombre === nombre)
-                palabra = st.acciones[accion] || "";
-            for (const c of st.contenedores)
-                if (tipo === "contenedor" && c.nombre === nombre)
-                    palabra = c.acciones[accion] || "";
-        }
-        if (palabra !== "" && confirmacion !== palabra) {
-            api.aviso(que + ": hay que escribir «" + palabra + "» para confirmarla", true);
-            alAcabar(false);
-            return;
-        }
-        const o = Object.assign({}, api.ocupados);
-        o[tipo + ":" + nombre] = accion;
-        api.ocupados = o;
-        api.pendiente = {
-            tipo: tipo,
-            objetivo: nombre,
-            accion: accion
-        };
-        acabarAccion.restart();
-        alAcabar(true);
-    }
-
-    property Timer acabarAccion: Timer {
-        interval: 600
-        onTriggered: {
-            const r = api.pendiente;
-            api.pendiente = null;
-            api.ocupados = ({});
-            api.resultado({
-                tipo: r.tipo,
-                objetivo: r.objetivo,
-                accion: r.accion,
-                ok: true,
-                error: "",
-                salida: ""
-            });
-            api.aviso(api.nombresAccion[r.accion] + " · " + r.objetivo + ": hecho", false);
-            api.nuevaEntrada({
-                fuente: "panel",
-                nivel: "info",
-                objetivo: r.objetivo,
-                titulo: (r.accion === "restart" ? "Reiniciar" : api.nombresAccion[r.accion]) + (r.tipo === "stack" ? " stack · " : " contenedor · ") + r.objetivo,
-                conDetalle: true
-            });
-        }
-    }
-
-    // Los logs: tres líneas al abrir, y las que añada la prueba.
-    property var logs: null
-    property int maxLineasLog: 1000
-    property int vecesLogs: 0
-
-    function abrirLogs(nombre) {
-        api.vecesLogs++;
-        api.logs = {
-            contenedor: nombre,
-            vez: api.vecesLogs,
-            estado: "abierto",
-            error: "",
-            lineas: [
-                {
-                    hora: "08:00:00",
-                    texto: "arranca " + nombre,
-                    nota: false
-                },
-                {
-                    hora: "08:00:01",
-                    texto: "línea de prueba del contenedor",
-                    nota: false
-                },
-                {
-                    hora: "08:00:02",
-                    texto: "escuchando en :443",
-                    nota: false
-                }
-            ],
-            total: 3
-        };
-    }
-
-    function lineaLog(texto) {
-        if (!api.logs)
-            return;
-        api.logs = Object.assign({}, api.logs, {
-            lineas: api.logs.lineas.concat([
-                {
-                    hora: "08:00:09",
-                    texto: texto,
-                    nota: false
-                }
-            ]),
-            total: api.logs.total + 1
-        });
-    }
-
-    function cerrarLogs() {
-        api.logs = null;
-    }
+    readonly property var stacks: api.stacksBase
 
     property bool verConsumo: false
     readonly property var consumo: api.verConsumo ? {

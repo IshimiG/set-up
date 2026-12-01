@@ -71,8 +71,9 @@ choca.
   Tareas al estilo Foco, editables y con los atajos de la web, Clase con el
   botón «Actualizar Aules», Proyectos con sus subproyectos (estado, prioridad,
   progreso y siguiente paso editables; las PR e issues, solo para leer),
-  Servidor con los contenedores en vivo, las acciones de Docker (escribiendo el
-  nombre cuando hace falta), los logs y el consumo, el Registro, y Notas: las
+  Servidor con los contenedores en vivo y el consumo, solo para ver (reiniciar,
+  parar, logs y compose, por SSH; con `HOMELAB_GLANCE_URL` sale «Ver en
+  Glance»), el Registro, y Notas: las
   notas del vault como página, sólo para leer, con un Markdown propio, los
   `[[enlaces]]` navegables y atrás y adelante) y `shared` (la paleta, con los
   temas: ver [Temas](#temas)).

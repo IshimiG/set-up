@@ -17,13 +17,10 @@ import Quickshell.Io
 //   - Lo demás, con XMLHttpRequest y la cabecera X-Panel-Request: 1 (la guarda
 //     del panel contra las peticiones de otras webs): /api/yo, lo de Inicio,
 //     marcar una alerta como vista y, en la fase 3, las tareas, los hábitos y
-//     lo de Aules; en la 4, los proyectos, GitHub (solo leer), las acciones
-//     de Docker y el Registro.
-//   - Los logs de un contenedor y el consumo (fase 4) también son flujos que
-//     no acaban: otro curl -N para cada uno, solo mientras se miran. El
-//     consumo, solo con Servidor a la vista (verConsumo); los logs, mientras
-//     están abiertos. Cómo acaba una acción de Docker y cada línea nueva del
-//     Registro llegan por /api/events («result» y «journal»).
+//     lo de Aules; en la 4, los proyectos, GitHub y el Registro.
+//   - El consumo (fase 4) también es un flujo que no acaba: otro curl -N,
+//     solo con Servidor a la vista (verConsumo). Cada línea nueva del Registro
+//     llega por /api/events («journal»).
 //   - Los eventos «tareas» y «clase» (fase 3) son opcionales: si el servidor los
 //     manda, el cajón se pone al día solo; si no, lo hace al abrirse (si lo que
 //     tiene es de hace más de 60 s) y después de cada cosa que escribe, porque
@@ -55,7 +52,7 @@ Scope {
     readonly property string conexion: p.conexion
     // El usuario según GET /api/yo; "" hasta saberlo.
     readonly property string usuario: p.usuario
-    // { acciones_docker, login_traderepublic }, de /api/yo; null hasta saberlo.
+    // { login_traderepublic }, de /api/yo; null hasta saberlo.
     readonly property var permisos: p.permisos
     // Las alertas abiertas, de la más grave a la menos y, dentro de cada
     // nivel, de la más nueva a la más vieja: { id, nivel ("error" o "warn"),
@@ -162,40 +159,15 @@ Scope {
     readonly property var repos: p.repos
 
     // Los stacks y sus contenedores, en vivo (evento «state»), o [] sin datos:
-    //   [{ nombre ("" para los sueltos), gestionado (está en la configuración
-    //      del panel), protegido, ocupado (el paso de la acción en marcha, o
-    //      ""), acciones, contenedores: [{ nombre, servicio, stack, imagen,
+    //   [{ nombre ("" para los sueltos), contenedores: [{ nombre, servicio, stack, imagen,
     //      estado ("running", "exited", "restarting"…), salud ("", "starting",
     //      "healthy" o "unhealthy"), desde y hasta (Date o null), codigo,
-    //      reinicios, unUso, puertos: [texto], critico, ocupado, acciones }] }]
-    // acciones son las que permite el NUC ({ accion: palabra }, con la palabra
-    // que hay que escribir para confirmarla, o "" si no hace falta), y vacías
-    // si este usuario no tiene acciones de Docker (movil, decisión E10).
-    readonly property var stacks: api.stacksDe(p.snap, api.puedeDocker)
+    //      reinicios, unUso, puertos: [texto], critico }] }]
+    // Solo se ve: reiniciar, parar o arrancar se hace por SSH (la máquina se
+    // mira en Glance).
+    readonly property var stacks: api.stacksDe(p.snap)
     // Docker no responde en el NUC: lo de stacks es lo último que se supo.
     readonly property string dockerError: p.dockerError
-    // Lo dice GET /api/yo; sin saberlo todavía, tampoco.
-    readonly property bool puedeDocker: p.permisos !== null && p.permisos.acciones_docker === true
-    // Los nombres de las acciones del NUC, para los avisos.
-    readonly property var nombresAccion: ({
-            start: "Arrancar",
-            stop: "Parar",
-            restart: "Reiniciar",
-            up: "Levantar",
-            update: "Actualizar",
-            down: "Bajar"
-        })
-    // Los logs del contenedor abierto con abrirLogs, o null. El NUC sigue el
-    // log en vivo (GET /api/containers/{nombre}/logs), así que llegan líneas
-    // mientras esté abierto:
-    //   { contenedor, vez (cambia con cada abrirLogs), estado ("conectando",
-    //     "abierto", "fin": el contenedor se ha parado, o "cortado": se cortó
-    //     la conexión), error, lineas: [{ hora ("12:03:04" o ""), texto, nota
-    //     (true si lo dice el cajón y no el contenedor) }], total (las líneas
-    //     que han llegado desde que se abrió, también las que ya no están) }
-    // Como mucho maxLineasLog, las últimas.
-    readonly property var logs: p.logs
-    property int maxLineasLog: 1000
     // La interfaz lo pone a true mientras Servidor está a la vista con el
     // cajón abierto: solo entonces se lee el consumo (/api/stats, que el NUC
     // manda cada 3 s y que no mide nada si nadie mira; E8).
@@ -227,11 +199,10 @@ Scope {
     readonly property var avisosMovil: p.avisosMovil
     // Solo los de tipo confirmar_envio que siguen sin contestar.
     readonly property var confirmaciones: p.avisosMovil.filter(a => a.tipo === "confirmar_envio" && a.pendiente)
-    // Cómo acabó una acción de Docker (evento «result»), de este cajón o de
-    // cualquier otro cliente: { tipo ("contenedor" o "stack"), objetivo,
-    // accion, ok, error, salida }. También sale como aviso.
-    signal resultado(var r)
     readonly property string baseUrl: (Quickshell.env("HOMELAB_PANEL_URL") || "https://panel.lab.ishimi.es").replace(/\/+$/, "")
+
+    // El enlace «Ver en Glance» (HOMELAB_GLANCE_URL), o "" si no está puesto.
+    readonly property string urlGlance: (Quickshell.env("HOMELAB_GLANCE_URL") || "").replace(/\/+$/, "")
 
     // --- Para las pruebas y para mirar desde fuera (no son del contrato) -----
     // Las veces que se ha lanzado curl contra /api/events.
@@ -423,17 +394,6 @@ Scope {
         // El último «state» tal como llega; stacks sale de aquí.
         property var snap: null
         property string dockerError: ""
-        // Los logs: la secuencia del contenedor abierto (cada abrirLogs y
-        // cerrarLogs la sube) y la del curl que corre; las líneas que han
-        // llegado y aún no se han pintado; el curl de antes sigue vivo y hay
-        // que lanzar otro al acabar.
-        property var logs: null
-        property int secLogs: 0
-        property int secCurlLogs: 0
-        property var logsBuffer: []
-        property bool logsVivo: false
-        property bool logsOtro: false
-        property string logsHttp: ""
         property var consumo: null
         property bool consumoVivo: false
         property bool consumoParado: false
@@ -654,7 +614,7 @@ Scope {
         };
     }
 
-    readonly property var eventosConocidos: ["state", "alerts", "tareas", "clase", "result", "journal", "aviso_movil"]
+    readonly property var eventosConocidos: ["state", "alerts", "tareas", "clase", "journal", "aviso_movil"]
 
     function bloque(texto) {
         if (p.parado)
@@ -686,9 +646,6 @@ Scope {
             return;
         case "clase":
             api.eventoClase(d);
-            return;
-        case "result":
-            api.eventoResultado(d);
             return;
         case "journal":
             api.eventoRegistro(d);
@@ -961,7 +918,6 @@ Scope {
             p.usuario = String(d.usuario || "");
             const per = d.permisos || {};
             p.permisos = {
-                acciones_docker: per.acciones_docker === true,
                 login_traderepublic: per.login_traderepublic === true
             };
         });
@@ -1986,20 +1942,13 @@ Scope {
         return !s || String(s).startsWith("0001-") ? null : api.fecha(s);
     }
 
-    function stacksDe(snap, puede) {
+    function stacksDe(snap) {
         if (!snap || !Array.isArray(snap.stacks))
             return [];
-        const busy = snap.busy || {};
-        const acc = a => puede && a && typeof a === "object" ? Object.assign({}, a) : ({});
         return snap.stacks.map(st => {
             const nombre = String(st.name || "");
-            const ocupado = String(busy["stack:" + nombre] || "");
             return {
                 nombre: nombre,
-                gestionado: !!st.managed,
-                protegido: !!st.protected,
-                ocupado: ocupado,
-                acciones: acc(st.actions),
                 contenedores: (st.containers || []).map(c => ({
                             nombre: String(c.name || ""),
                             servicio: String(c.service || c.name || ""),
@@ -2013,271 +1962,16 @@ Scope {
                             reinicios: c.restarts || 0,
                             unUso: !!c.oneOff,
                             puertos: (c.ports || []).map(String),
-                            critico: !!c.critical,
-                            ocupado: String(busy["container:" + c.name] || ocupado),
-                            acciones: acc(c.actions)
+                            critico: !!c.critical
                         }))
             };
         });
-    }
-
-    // Una acción de Docker (E10): tipo "contenedor" o "stack", accion una de
-    // las que trae su «acciones», y confirmacion la palabra escrita (o ""). El
-    // NUC la valida otra vez con su configuración: no se fía de lo que vio el
-    // cajón. Contesta 202 al momento y cómo acaba llega después, por el evento
-    // «result» (resultado y un aviso). alAcabar(ok): ok es que el NUC la ha
-    // aceptado, no que haya acabado bien.
-    function accionDocker(tipo, nombre, accion, confirmacion, alAcabar) {
-        const fin = ok => {
-            if (alAcabar)
-                alAcabar(ok);
-        };
-        const que = (api.nombresAccion[accion] || accion) + " · " + nombre;
-        if (!api.puedeDocker) {
-            api.aviso(que + ": " + (p.usuario ? "el usuario " + p.usuario + " no tiene acciones de Docker" : "todavía no sé si este usuario puede"), true);
-            fin(false);
-            return;
-        }
-        if (p.clave === "" || p.conexion !== "conectado") {
-            api.aviso(que + ": no hay conexión con el NUC", true);
-            fin(false);
-            return;
-        }
-        const ruta = "/api/" + (tipo === "stack" ? "stacks" : "containers") + "/" + encodeURIComponent(nombre) + "/" + encodeURIComponent(accion);
-        const gen = p.generacion;
-        api.pedir("POST", ruta, {
-            confirm: String(confirmacion || "")
-        }, (estado, texto) => {
-            if (gen !== p.generacion) {
-                fin(false);
-                return;
-            }
-            if (estado === 202) {
-                api.bien();
-                fin(true);
-                return;
-            }
-            if (estado === 401) {
-                api.noAutorizado();
-                fin(false);
-                return;
-            }
-            let motivo;
-            if (estado === 409) {
-                motivo = ": ya hay una acción en marcha";
-            } else if (estado === 428) {
-                let palabra = "";
-                try {
-                    palabra = JSON.parse(texto).word || "";
-                } catch (e) {}
-                motivo = ": hay que escribir «" + palabra + "» para confirmarla";
-            } else if (estado === 404) {
-                motivo = ": ya no está en el NUC";
-            } else {
-                motivo = api.porQue(estado, texto);
-            }
-            api.aviso(que + motivo, true);
-            fin(false);
-        });
-    }
-
-    function eventoResultado(d) {
-        if (!d || typeof d !== "object")
-            return;
-        const r = {
-            tipo: d.kind === "stack" ? "stack" : "contenedor",
-            objetivo: String(d.target || ""),
-            accion: String(d.action || ""),
-            ok: !!d.ok,
-            error: String(d.error || ""),
-            salida: String(d.output || "")
-        };
-        api.resultado(r);
-        api.aviso((api.nombresAccion[r.accion] || r.accion) + " · " + r.objetivo + (r.ok ? ": hecho" : ": " + (r.error || "falló")), !r.ok);
     }
 
     // Lo que se le pasa a curl para un flujo de eventos del panel. Al acabar,
     // curl escribe el estado HTTP como un comentario más, en su propio bloque.
     function comandoFlujo(ruta) {
         return ["curl", "-K", "-", "-N", "-sS", "--connect-timeout", "10", "-H", "Accept: text/event-stream", "-H", "X-Panel-Request: 1", "-w", "\n\n:curl-http %{http_code}\n\n", api.baseUrl + ruta];
-    }
-
-    // --- Fase 4: logs ------------------------------------------------------------------
-    // Un curl -N a /api/containers/{nombre}/logs?tail=300: las 300 últimas
-    // líneas y, después, las que vayan saliendo. Las líneas se juntan y se
-    // pintan cada 100 ms, no una a una. Si se corta no se reintenta (como en la
-    // web): se dice y se vuelve a abrir a mano.
-
-    function abrirLogs(nombre) {
-        p.secLogs++;
-        p.logsBuffer = [];
-        reposoLogs.stop();
-        if (p.clave === "" || p.conexion !== "conectado") {
-            p.logs = {
-                contenedor: String(nombre),
-                vez: p.secLogs,
-                estado: "cortado",
-                error: "No hay conexión con el NUC.",
-                lineas: [],
-                total: 0
-            };
-            return;
-        }
-        p.logs = {
-            contenedor: String(nombre),
-            vez: p.secLogs,
-            estado: "conectando",
-            error: "",
-            lineas: [],
-            total: 0
-        };
-        if (p.logsVivo) {
-            // El de antes se para y, al acabar, sale el de ahora.
-            p.logsOtro = true;
-            procLogs.running = false;
-            return;
-        }
-        api.lanzarLogs();
-    }
-
-    function cerrarLogs() {
-        p.secLogs++;
-        p.logs = null;
-        p.logsBuffer = [];
-        p.logsOtro = false;
-        reposoLogs.stop();
-        if (p.logsVivo)
-            procLogs.running = false;
-    }
-
-    function lanzarLogs() {
-        if (!p.logs)
-            return;
-        p.secCurlLogs = p.secLogs;
-        p.logsHttp = "";
-        p.logsVivo = true;
-        procLogs.command = api.comandoFlujo("/api/containers/" + encodeURIComponent(p.logs.contenedor) + "/logs?tail=300");
-        procLogs.stdinEnabled = true;
-        procLogs.running = true;
-    }
-
-    // Lo que añade el cajón a las líneas del contenedor.
-    function notaLogs(texto) {
-        p.logsBuffer.push({
-            hora: "",
-            texto: "— " + texto,
-            nota: true
-        });
-    }
-
-    function bloqueLogs(texto) {
-        if (p.secCurlLogs !== p.secLogs || !p.logs)
-            return;
-        const b = api.leerBloque(texto);
-        if (b.http !== "")
-            p.logsHttp = b.http;
-        if (b.datos === null)
-            return;
-        if (b.evento === "line") {
-            // «2026-10-20T08:00:00.000000000Z texto»: la hora, en la de aquí.
-            const m = /^(\d{4}-\d\d-\d\dT[\d:.]+Z) ?([\s\S]*)$/.exec(b.datos);
-            const d = m ? api.fecha(m[1]) : null;
-            p.logsBuffer.push({
-                hora: d ? Qt.locale("es_ES").toString(d, "HH:mm:ss") : "",
-                texto: m ? m[2] : b.datos,
-                nota: false
-            });
-        } else if (b.evento === "failure") {
-            api.notaLogs(b.datos);
-        } else if (b.evento === "end") {
-            api.notaLogs("fin del log (el contenedor se ha parado)");
-            api.pintarLogs("fin");
-            return;
-        } else {
-            return;
-        }
-        if (!reposoLogs.running)
-            reposoLogs.start();
-    }
-
-    // Pinta lo que haya llegado; con «estado», también lo cambia.
-    function pintarLogs(estado) {
-        reposoLogs.stop();
-        if (!p.logs)
-            return;
-        const nuevas = p.logsBuffer;
-        p.logsBuffer = [];
-        let lineas = nuevas.length ? p.logs.lineas.concat(nuevas) : p.logs.lineas;
-        if (lineas.length > api.maxLineasLog)
-            lineas = lineas.slice(lineas.length - api.maxLineasLog);
-        const est = estado || (p.logs.estado === "conectando" ? "abierto" : p.logs.estado);
-        p.logs = Object.assign({}, p.logs, {
-            lineas: lineas,
-            total: p.logs.total + nuevas.length,
-            estado: est
-        });
-    }
-
-    Timer {
-        id: reposoLogs
-        interval: 100
-        onTriggered: api.pintarLogs("")
-    }
-
-    function logsAcabados(codigo) {
-        if (!p.logsVivo)
-            return;
-        p.logsVivo = false;
-        if (p.logsOtro) {
-            p.logsOtro = false;
-            api.lanzarLogs();
-            return;
-        }
-        // Cerrados a posta, o ya sustituidos por otros.
-        if (p.secCurlLogs !== p.secLogs || !p.logs || p.logs.estado === "fin")
-            return;
-        if (p.logsHttp === "404") {
-            api.notaLogs("ese contenedor ya no está en el NUC");
-            api.pintarLogs("cortado");
-            p.logs = Object.assign({}, p.logs, {
-                error: "Ese contenedor ya no está en el NUC."
-            });
-            return;
-        }
-        if (p.logsHttp === "401") {
-            api.pintarLogs("cortado");
-            api.noAutorizado();
-            return;
-        }
-        api.notaLogs("conexión perdida; vuelve a abrir los logs");
-        api.pintarLogs("cortado");
-        const h = parseInt(p.logsHttp) || 0;
-        p.logs = Object.assign({}, p.logs, {
-            error: h >= 400 ? "El panel ha respondido HTTP " + h + "." : "Se ha cortado la conexión con el NUC" + (codigo > 0 ? " (curl " + codigo + ")." : ".")
-        });
-    }
-
-    Process {
-        id: procLogs
-
-        stdout: SplitParser {
-            splitMarker: "\n\n"
-            onRead: data => api.bloqueLogs(data)
-        }
-
-        // La contraseña, como en los eventos: por la entrada estándar.
-        onStarted: {
-            procLogs.write(api.configCurl());
-            procLogs.stdinEnabled = false;
-        }
-
-        onExited: codigo => api.logsAcabados(codigo)
-
-        onRunningChanged: if (!procLogs.running)
-            Qt.callLater(() => {
-                if (p.logsVivo && !procLogs.running)
-                    api.logsAcabados(-1);
-            })
     }
 
     // --- Fase 4: consumo ---------------------------------------------------------------
