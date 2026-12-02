@@ -324,7 +324,6 @@ FloatingWindow {
 
     property var enlaces: []
     property int escapes0: 0
-    property int acciones0: 0
     property int edicionesAntes: 0
     property int detallesAntes: 0
     property int masAntes: 0
@@ -353,10 +352,6 @@ FloatingWindow {
 
     function ultimaProyecto() {
         return apiFalsa.edicionesProyecto[apiFalsa.edicionesProyecto.length - 1] || null;
-    }
-
-    function ultimaAccion() {
-        return apiFalsa.acciones[apiFalsa.acciones.length - 1] || null;
     }
 
     // La línea de estado de un contenedor en Servidor.
@@ -1350,100 +1345,25 @@ FloatingWindow {
             ventana.comprobar(ventana.igual(ventana.nombresCon("stack-"), ["homelab", "sync", "immich", ""]), "los stacks, con los contenedores sueltos al final", JSON.stringify(ventana.nombresCon("stack-")));
             ventana.comprobar(ventana.estadoDe("caddy") === "arriba hace 3 h · sano  ·  CPU 3,0 % · RAM 120 MiB", "un contenedor en marcha: desde cuándo, su salud y lo que gasta", ventana.estadoDe("caddy"));
             ventana.comprobar(ventana.estadoDe("vaultwarden") === "parado hace 2 días · código 1" && ventana.estadoDe("immich_server") === "con fallos · arriba hace 3 h", "  uno parado con su código, y uno con fallos", ventana.estadoDe("vaultwarden") + " | " + ventana.estadoDe("immich_server"));
-            ventana.comprobar(ventana.uno("accion-caddy-stop") !== null && ventana.uno("accion-caddy-restart") !== null && ventana.uno("accion-vaultwarden-start") !== null && ventana.uno("accion-vaultwarden-stop") === null && ventana.uno("logs-pdftotext-prueba") !== null && ventana.nombresCon("accion-pdftotext").length === 0, "cada contenedor, los botones de su estado (los de la web), solo si el NUC los permite");
-            ventana.comprobar(ventana.uno("accionStack-immich-stop") !== null && ventana.uno("accionStack-immich-up") === null && ventana.uno("menuStack-immich") === null && ventana.uno("accionStack-homelab-up") !== null && ventana.nombresCon("accionStack--").length === 0, "cada stack: levantar o parar todo según lo que esté en marcha; nada en los que no son del panel");
+            ventana.comprobar(ventana.nombresCon("accion").length === 0 && ventana.nombresCon("logs-").length === 0 && ventana.nombresCon("menuStack").length === 0 && ventana.uno("confirmarServidor") === null && ventana.uno("logsServidor") === null, "solo se ve: ni botones de acción de contenedores o stacks, ni logs, ni confirmaciones");
+            ventana.comprobar(ventana.uno("verEnGlance") === null || !ventana.uno("verEnGlance").visible, "sin dirección de Glance no hay enlace «Ver en Glance»");
+            apiFalsa.urlGlance = "https://glance.prueba.invalid";
             ventana.captura("21-servidor");
         }]],
-        [[300, () => ventana.clic(ventana.uno("accion-syncthing-restart"))]],
-        [[150, () => {
-            ventana.comprobar(ventana.igual(ventana.ultimaAccion(), { tipo: "contenedor", nombre: "syncthing", accion: "restart", confirmacion: "" }), "Reiniciar (sin palabra) sale al momento, sin confirmación", JSON.stringify(ventana.ultimaAccion()));
-            ventana.comprobar(ventana.uno("confirmarServidor") === null, "  (no sale la confirmación)");
-            ventana.comprobar(ventana.estadoDe("syncthing") === "restart…" && ventana.uno("accion-syncthing-stop") === null, "  y mientras dura, el contenedor dice en qué paso va y no lleva botones", ventana.estadoDe("syncthing"));
-        }]],
-        [[700, () => {
-            ventana.comprobar(ventana.textoAviso() === "Reiniciar · syncthing: hecho", "al acabar (evento «result») sale cómo acabó", ventana.textoAviso());
-            ventana.comprobar(ventana.estadoDe("syncthing").indexOf("arriba") === 0, "  y el contenedor vuelve a su estado", ventana.estadoDe("syncthing"));
-            ventana.acciones0 = apiFalsa.acciones.length;
-            ventana.clic(ventana.uno("accion-caddy-stop"));
-        }]],
         [[400, () => {
-            const c = ventana.uno("confirmarServidor");
-            ventana.comprobar(c !== null && ventana.uno("tituloConfirmar").text === "Parar · caddy", "Parar caddy (el que abre el panel) pide confirmación");
-            ventana.comprobar(ventana.uno("textoConfirmar") !== null && ventana.uno("textoConfirmar").text.indexOf("Caddy es la puerta del panel") === 0, "  y explica por qué");
-            ventana.comprobar(apiFalsa.acciones.length === ventana.acciones0 && !ventana.uno("aceptarConfirmar").encendido, "  no sale nada, y el botón está apagado hasta escribir el nombre");
-            ventana.comprobar(ventana.uno("campoConfirmar").enfocado, "  con el campo ya enfocado");
-            ventana.uno("campoConfirmar").texto = "Caddy";
-        }]],
-        [[200, () => {
-            ventana.comprobar(!ventana.uno("aceptarConfirmar").encendido, "con otra cosa escrita («Caddy»), sigue apagado");
-            ventana.uno("campoConfirmar").texto = "caddy";
-        }]],
-        [[200, () => {
-            ventana.comprobar(ventana.uno("aceptarConfirmar").encendido, "con «caddy», se enciende");
-            ventana.captura("22-servidor-confirmar");
-        }]],
-        [[300, () => ventana.clic(ventana.uno("aceptarConfirmar"))]],
-        [[300, () => {
-            ventana.comprobar(ventana.igual(ventana.ultimaAccion(), { tipo: "contenedor", nombre: "caddy", accion: "stop", confirmacion: "caddy" }), "y la acción sale con la palabra escrita", JSON.stringify(ventana.ultimaAccion()));
-            ventana.comprobar(ventana.uno("confirmarServidor") === null, "  y la confirmación se cierra");
-        }]],
-        [[800, () => {
-            ventana.acciones0 = apiFalsa.acciones.length;
-            ventana.clic(ventana.uno("accion-caddy-stop"));
-        }]],
-        [[300, () => ventana.tecla(Qt.Key_Escape)]],
-        [[300, () => {
-            ventana.comprobar(ventana.uno("confirmarServidor") === null && apiFalsa.acciones.length === ventana.acciones0 && envoltura.escapes === ventana.escapes0 && falso.abierto, "Escape cancela la confirmación sin hacer nada y sin cerrar el cajón", String(envoltura.escapes - ventana.escapes0));
-            ventana.clic(ventana.uno("menuStack-sync"));
-        }]],
-        [[500, () => {
-            ventana.comprobar(ventana.uno("accionStack-sync-update") !== null && ventana.uno("accionStack-sync-down") !== null, "«⋯» de un stack enseña actualizar y bajar");
-            ventana.clic(ventana.uno("accionStack-sync-update"));
-        }]],
-        [[400, () => {
-            ventana.comprobar(ventana.uno("tituloConfirmar") !== null && ventana.uno("tituloConfirmar").text === "Actualizar · sync" && ventana.uno("textoConfirmar").text.indexOf("Descarga las imágenes") === 0, "Actualizar un stack pide su nombre y dice qué hace");
-            ventana.clic(ventana.uno("cancelarConfirmar"));
-        }]],
-        [[400, () => {
-            ventana.comprobar(ventana.uno("confirmarServidor") === null && apiFalsa.acciones.length === ventana.acciones0, "«Cancelar» no hace nada");
-            ventana.clic(ventana.uno("menuStack-sync"));
-        }]],
-        [[500, () => ventana.clic(ventana.uno("accionStack-sync-down"))]],
-        [[400, () => {
-            ventana.comprobar(ventana.uno("textoConfirmar") !== null && ventana.uno("textoConfirmar").text.indexOf("Quita los contenedores") === 0, "Bajar un stack explica que los volúmenes y los datos se quedan");
-            ventana.uno("campoConfirmar").texto = "sync";
-            ventana.tecla(Qt.Key_Return);
-        }]],
-        [[200, () => {
-            ventana.comprobar(ventana.igual(ventana.ultimaAccion(), { tipo: "stack", nombre: "sync", accion: "down", confirmacion: "sync" }), "Intro con el nombre bien escrito lo baja", JSON.stringify(ventana.ultimaAccion()));
-            ventana.comprobar(ventana.estadoDe("syncthing") === "down…" && ventana.estadoDe("syncthing-relay") === "down…", "  y mientras, todos sus contenedores dicen en qué paso va", ventana.estadoDe("syncthing") + " | " + ventana.estadoDe("syncthing-relay"));
-        }]],
-        [[800, () => ventana.clic(ventana.uno("accion-immich_server-restart"))]],
-        [[400, () => {
-            ventana.comprobar(ventana.uno("tituloConfirmar") !== null && ventana.uno("tituloConfirmar").text === "Reiniciar · immich_server" && ventana.uno("textoConfirmar").text.indexOf("immich está protegido") === 0 && ventana.uno("campoConfirmar").pista === "immich", "lo de Immich (protegido) pide escribir «immich»");
-            ventana.clic(ventana.uno("cancelarConfirmar"));
-        }]],
-        [[400, () => ventana.clic(ventana.uno("logs-caddy"))]],
-        [[500, () => {
-            ventana.comprobar(ventana.uno("logsServidor") !== null && ventana.uno("tituloLogs").text === "Logs · caddy", "«Logs» abre los del contenedor");
-            ventana.comprobar(ventana.tiene("08:00:01  línea de prueba del contenedor"), "  con sus líneas y su hora");
-            apiFalsa.lineaLog("una línea nueva");
+            ventana.comprobar(ventana.uno("verEnGlance") !== null && ventana.uno("verEnGlance").visible, "con dirección de Glance sale «Ver en Glance»");
+            ventana.enlaces = [];
+            falso.fijado = true;
+            ventana.clic(ventana.uno("verEnGlance"));
         }]],
         [[300, () => {
-            ventana.comprobar(ventana.tiene("08:00:09  una línea nueva") && ventana.uno("listaLogs").count === 4, "las líneas nuevas se añaden al final, en vivo", String(ventana.uno("listaLogs").count));
-            ventana.captura("23-servidor-logs");
-        }]],
-        [[300, () => ventana.tecla(Qt.Key_Escape)]],
-        [[400, () => {
-            ventana.comprobar(apiFalsa.logs === null && ventana.uno("logsServidor") === null && envoltura.escapes === ventana.escapes0 && falso.abierto, "Escape cierra los logs (y deja de leerlos), no el cajón");
-            ventana.clic(ventana.uno("logs-syncthing"));
-        }]],
-        [[400, () => {
-            ventana.comprobar(apiFalsa.logs !== null && apiFalsa.logs.contenedor === "syncthing", "(los logs de otro, abiertos)");
+            ventana.comprobar(ventana.igual(ventana.enlaces[ventana.enlaces.length - 1], ["xdg-open", "https://glance.prueba.invalid"]), "  y lo abre con xdg-open", JSON.stringify(ventana.enlaces));
+            falso.fijado = false;
+            apiFalsa.urlGlance = "";
             ventana.seccion("inicio");
         }]],
         [[400, () => {
-            ventana.comprobar(apiFalsa.verConsumo === false && apiFalsa.logs === null, "fuera de Servidor no se lee el consumo, y los logs se cierran");
+            ventana.comprobar(apiFalsa.verConsumo === false, "fuera de Servidor no se lee el consumo");
             ventana.seccion("servidor");
         }]],
         [[400, () => {
@@ -1456,15 +1376,7 @@ FloatingWindow {
         }]],
         [[800, () => {
             ventana.comprobar(apiFalsa.verConsumo === true, "  y al abrirlo con Servidor a la vista, sí");
-            apiFalsa.permisos = { acciones_docker: false, login_traderepublic: false };
         }]],
-        [[300, () => {
-            ventana.comprobar(ventana.tiene("Solo para ver: con el usuario portatil no hay acciones de Docker."), "sin acciones de Docker (el usuario movil): lo dice");
-            const b = ventana.nombresCon("accion").concat(ventana.nombresCon("menuStack"));
-            ventana.comprobar(b.length === 0 && ventana.uno("logs-caddy") !== null, "  y no hay ningún botón de acción, pero sí los logs", JSON.stringify(b));
-            ventana.captura("24-servidor-solo-ver");
-        }]],
-        [[300, () => apiFalsa.permisos = { acciones_docker: true, login_traderepublic: true }]],
         // =====================================================================
         // Fase 4: Registro
         // =====================================================================
@@ -1472,7 +1384,6 @@ FloatingWindow {
         [[600, () => {
             ventana.comprobar(ventana.uno("seccionRegistro") !== null && ventana.igual(apiFalsa.lecturasRegistro, [""]), "la tira lleva al Registro, que se lee (sin filtro) la primera vez que se mira", JSON.stringify(apiFalsa.lecturasRegistro));
             ventana.comprobar(ventana.tiene("Contenedor caído · vaultwarden") && ventana.tiene("Paquetes actualizados") && ventana.tiene("Disco casi lleno · /"), "las líneas, con su título");
-            ventana.comprobar(ventana.tiene("Reiniciar contenedor · syncthing") && ventana.tiene("Parar contenedor · caddy") && ventana.tiene("Bajar stack · sync"), "  también las de las acciones de antes");
             ventana.comprobar(ventana.porNombre("diaRegistro").length >= 1 && ventana.tiene("Hoy") && ventana.tiene("contenedor") && ventana.tiene("paquetes"), "  partidas por días y con su fuente");
             ventana.comprobar(!ventana.tiene("Viejo · parar contenedor · relay") && ventana.uno("masRegistro") !== null, "lo más viejo no viene en la primera página, y sale «Cargar más»");
             ventana.comprobar(ventana.tiene("Sin permiso para leer el journal del sistema"), "  y las notas de lo que el NUC no puede ver");
@@ -1615,11 +1526,11 @@ FloatingWindow {
             ventana.comprobar(ventana.tiene("Cafetería") && ventana.tiene("-12,50 €") && ventana.uno("campoImporte").texto === "" && ventana.uno("errorForm") === null && ventana.uno("tarjetaFlujo").detalle === "Ingresos 1.850,00 € · gastos 782,92 €", "  el movimiento sale, el formulario se vacía y el resumen se pone al día", ventana.uno("tarjetaFlujo").detalle);
             ventana.captura("29-finanzas-efectivo");
             // Sin el permiso de Trade Republic: el aviso se queda, el botón no.
-            apiFalsa.permisos = { acciones_docker: true, login_traderepublic: false };
+            apiFalsa.permisos = { login_traderepublic: false };
         }]],
         [[300, () => {
             ventana.comprobar(ventana.uno("avisoTradeRepublic") !== null && ventana.uno("iniciarTradeRepublic") === null, "sin login_traderepublic no hay botón de iniciar sesión (el aviso se queda)");
-            apiFalsa.permisos = { acciones_docker: true, login_traderepublic: true };
+            apiFalsa.permisos = { login_traderepublic: true };
             apiFalsa.trCaducada = false;
             apiFalsa.cargarTradeRepublic();
         }]],
