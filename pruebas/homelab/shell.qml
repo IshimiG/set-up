@@ -1346,12 +1346,12 @@ FloatingWindow {
             ventana.comprobar(ventana.estadoDe("caddy") === "arriba hace 3 h · sano  ·  CPU 3,0 % · RAM 120 MiB", "un contenedor en marcha: desde cuándo, su salud y lo que gasta", ventana.estadoDe("caddy"));
             ventana.comprobar(ventana.estadoDe("vaultwarden") === "parado hace 2 días · código 1" && ventana.estadoDe("immich_server") === "con fallos · arriba hace 3 h", "  uno parado con su código, y uno con fallos", ventana.estadoDe("vaultwarden") + " | " + ventana.estadoDe("immich_server"));
             ventana.comprobar(ventana.nombresCon("accion").length === 0 && ventana.nombresCon("logs-").length === 0 && ventana.nombresCon("menuStack").length === 0 && ventana.uno("confirmarServidor") === null && ventana.uno("logsServidor") === null, "solo se ve: ni botones de acción de contenedores o stacks, ni logs, ni confirmaciones");
-            ventana.comprobar(ventana.uno("verEnGlance") === null || !ventana.uno("verEnGlance").visible, "sin HOMELAB_GLANCE_URL no hay enlace «Ver en Glance»");
+            ventana.comprobar(ventana.uno("verEnGlance") === null || !ventana.uno("verEnGlance").visible, "sin dirección de Glance no hay enlace «Ver en Glance»");
             apiFalsa.urlGlance = "https://glance.prueba.invalid";
             ventana.captura("21-servidor");
         }]],
         [[400, () => {
-            ventana.comprobar(ventana.uno("verEnGlance") !== null && ventana.uno("verEnGlance").visible, "con HOMELAB_GLANCE_URL sale «Ver en Glance»");
+            ventana.comprobar(ventana.uno("verEnGlance") !== null && ventana.uno("verEnGlance").visible, "con dirección de Glance sale «Ver en Glance»");
             ventana.enlaces = [];
             falso.fijado = true;
             ventana.clic(ventana.uno("verEnGlance"));

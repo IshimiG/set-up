@@ -291,7 +291,7 @@ Item {
         contenido.abrirEnlace(contenido.api.urlWeb(contenido.actual.web));
     }
 
-    // «Ver en Glance» (la máquina, solo lectura): solo si hay HOMELAB_GLANCE_URL.
+    // «Ver en Glance» (la máquina, solo lectura): HOMELAB_GLANCE_URL o la dirección de siempre.
     function abrirGlance() {
         if (contenido.api && contenido.api.urlGlance !== "")
             contenido.abrirEnlace(contenido.api.urlGlance);

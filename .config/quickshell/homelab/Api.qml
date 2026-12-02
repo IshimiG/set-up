@@ -201,8 +201,8 @@ Scope {
     readonly property var confirmaciones: p.avisosMovil.filter(a => a.tipo === "confirmar_envio" && a.pendiente)
     readonly property string baseUrl: (Quickshell.env("HOMELAB_PANEL_URL") || "https://panel.lab.ishimi.es").replace(/\/+$/, "")
 
-    // El enlace «Ver en Glance» (HOMELAB_GLANCE_URL), o "" si no está puesto.
-    readonly property string urlGlance: (Quickshell.env("HOMELAB_GLANCE_URL") || "").replace(/\/+$/, "")
+    // El enlace «Ver en Glance»: HOMELAB_GLANCE_URL, o la de siempre si no está puesta.
+    readonly property string urlGlance: (Quickshell.env("HOMELAB_GLANCE_URL") || "https://glance.lab.ishimi.es").replace(/\/+$/, "")
 
     // --- Para las pruebas y para mirar desde fuera (no son del contrato) -----
     // Las veces que se ha lanzado curl contra /api/events.

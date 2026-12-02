@@ -72,8 +72,8 @@ choca.
   botón «Actualizar Aules», Proyectos con sus subproyectos (estado, prioridad,
   progreso y siguiente paso editables; las PR e issues, solo para leer),
   Servidor con los contenedores en vivo y el consumo, solo para ver (reiniciar,
-  parar, logs y compose, por SSH; con `HOMELAB_GLANCE_URL` sale «Ver en
-  Glance»), el Registro, y Notas: las
+  parar, logs y compose, por SSH; «Ver en Glance» abre la página de la
+  máquina, y `HOMELAB_GLANCE_URL` cambia su dirección), el Registro, y Notas: las
   notas del vault como página, sólo para leer, con un Markdown propio, los
   `[[enlaces]]` navegables y atrás y adelante) y `shared` (la paleta, con los
   temas: ver [Temas](#temas)).
