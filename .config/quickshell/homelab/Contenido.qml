@@ -100,14 +100,14 @@ Item {
             icono: "",
             nombre: "Servidor",
             fase: 4,
-            web: "#/"
+            web: "#/servidor"
         },
         {
             id: "registro",
             icono: "",
             nombre: "Registro",
             fase: 4,
-            web: "#/"
+            web: "#/servidor"
         },
         {
             id: "revisiones",
@@ -289,12 +289,6 @@ Item {
     // navegador.
     function abrirEnLaWeb() {
         contenido.abrirEnlace(contenido.api.urlWeb(contenido.actual.web));
-    }
-
-    // «Ver en Glance» (la máquina, solo lectura): HOMELAB_GLANCE_URL o la dirección de siempre.
-    function abrirGlance() {
-        if (contenido.api && contenido.api.urlGlance !== "")
-            contenido.abrirEnlace(contenido.api.urlGlance);
     }
 
     // «Detalles» de una alerta: su línea del Registro, con toda la historia.
@@ -650,8 +644,7 @@ Item {
                             anchors.fill: parent
                             shell: contenido.shell
                             lineaConexion: contenido.conectado ? "" : contenido.textoConexion()
-                            hayGlance: !!contenido.api && contenido.api.urlGlance !== ""
-                            onAbrirGlance: contenido.abrirGlance()
+                            onAbrirWeb: contenido.abrirEnLaWeb()
                         }
                     }
                 }
