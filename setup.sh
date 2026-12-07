@@ -14,7 +14,8 @@
 #      a empezar desde allí: así se monta todo junto, lo común y lo del equipo.
 #   1. Paquetes: los que falten de la lista común, con pacman, y los del AUR
 #      con yay o paru.
-#   2. Enlaces: ~/.config y ~/.local/bin apuntan al repo, así que un git pull se
+#   2. Enlaces: ~/.config, ~/.local/bin y las entradas del lanzador
+#      (~/.local/share/applications) apuntan al repo, así que un git pull se
 #      nota al momento. Las carpetas de CARPETAS se enlazan enteras; del resto,
 #      cada fichero. Lo que hubiera en su sitio y no sea ese enlace se aparta a
 #      ~/.local/share/set-up-apartado/<fecha>/, no se borra.
@@ -25,7 +26,8 @@
 #      apunta a él: themes/escritorio.theme y color_theme = "escritorio" en
 #      btop.conf (lo que hubiera se aparta antes, como en los enlaces).
 #   4. El fondo de pantalla, sólo si la máquina no tiene ya hyprpaper.conf.
-#   5. Los servicios de usuario del repo.
+#   5. Los servicios de usuario del repo, y avahi-daemon (con sudo), para que
+#      el iPhone encuentre el espejo de mirroring-phone.
 #   6. Memoria: earlyoom (mata antes el navegador que Hyprland si se agota la
 #      RAM) y, si la máquina usa zram, los sysctl que recomienda la Arch Wiki.
 #      Escribe en /etc, así que usa sudo.
@@ -93,16 +95,21 @@ PACMAN=(
 	noto-fonts ttf-jetbrains-mono-nerd ttf-fira-code ttf-hack ttf-terminus-nerd
 	# El gestor de archivos de SUPER+E
 	dolphin
+	# El espejo del iPhone (mirroring-phone) se anuncia por mDNS (paso 5)
+	avahi
 )
 
 # Del AUR.
 AUR=(
 	# El navegador de los atajos (SUPER+B)
 	zen-browser-bin
+	# El receptor AirPlay del espejo del iPhone (mirroring-phone)
+	uxplay
 )
 
 # Las carpetas que se enlazan enteras: lo que se añada dentro aparece solo.
-# Del resto de .config y .local/bin se enlaza cada fichero, para no pisar lo
+# Del resto de .config, .local/bin y .local/share/applications (las entradas
+# del lanzador) se enlaza cada fichero, para no pisar lo
 # que cada programa escribe junto a su configuración (fish_variables,
 # lazy-lock.json, hyprpaper.conf…).
 CARPETAS=(
@@ -242,7 +249,7 @@ done
 while IFS= read -r f; do
 	r=${f#"$repo"/}
 	en_carpeta "$r" || aparte "$r" || enlazar "$r"
-done < <(find "$repo/.config" "$repo/.local/bin" \( -type f -o -type l \) 2>/dev/null | sort)
+done < <(find "$repo/.config" "$repo/.local/bin" "$repo/.local/share/applications" \( -type f -o -type l \) 2>/dev/null | sort)
 echo "  todos los enlaces en su sitio"
 if ! $comprobar && (($(find "$HOME/.local/share/set-up-apartado" -mindepth 1 -maxdepth 1 2>/dev/null | wc -l) > antes)); then
 	aviso "  lo apartado está en $apartado"
@@ -351,7 +358,7 @@ EOF
 fi
 
 # ---------------------------------------------------------------------------
-paso "5. Servicios de usuario"
+paso "5. Servicios"
 
 hacer systemctl --user daemon-reload
 for t in "$repo"/.config/systemd/user/*.timer; do
@@ -363,6 +370,15 @@ for t in "$repo"/.config/systemd/user/*.timer; do
 		hacer systemctl --user enable --now "$u"
 	fi
 done
+
+# El iPhone busca los receptores AirPlay por mDNS: sin avahi-daemon, UxPlay
+# arranca pero el equipo no sale en «Duplicar pantalla».
+if systemctl is-enabled avahi-daemon >/dev/null 2>&1 &&
+	systemctl is-active avahi-daemon >/dev/null 2>&1; then
+	echo "  avahi-daemon ya activo"
+else
+	hacer sudo systemctl enable --now avahi-daemon
+fi
 
 # ---------------------------------------------------------------------------
 paso "6. Memoria"
