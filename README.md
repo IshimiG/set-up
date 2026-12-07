@@ -76,6 +76,13 @@ choca.
   `[[enlaces]]` navegables y atrás y adelante) y `shared` (la paleta).
 - `.config/systemd/user/notificaciones.*`: el latido de los recordatorios.
 - `.local/bin/launch-or-focus`: enfoca una ventana o lanza la app.
+- `.local/bin/mirroring-phone` y su entrada «Mirroring Phone» del lanzador
+  (`.local/share/applications/`): el espejo del iPhone por AirPlay, con UxPlay.
+  Se enciende al abrirlo y se apaga al volver a abrirlo. Mientras está
+  encendido, en el iPhone: Centro de control → Duplicar pantalla → el nombre
+  del equipo (misma red y `avahi-daemon` activo). Solo se puede ver: iOS no
+  deja manejar el móvil desde el ordenador. Sustituye al de scrcpy del móvil
+  Android, que nunca estuvo en el repo.
 - `.local/bin/actualizar-equipo` (sólo en la rama de un equipo, si lo quiere):
   lo que el botón «Actualizar ahora» del aviso hace después de `paru -Syu`.
 - `sddm/`: el tema "cristal" de la pantalla de login (`sudo sddm/install.sh`).
@@ -124,9 +131,11 @@ ella y vuelve a empezar desde allí, así que basta con clonar y ejecutarlo: mon
 lo común y lo del equipo juntos.
 
 `setup.sh` instala los paquetes que falten (la lista está en el propio script;
-los del AUR, con `yay` o `paru`), enlaza `~/.config` y `~/.local/bin` al repo
+los del AUR, con `yay` o `paru`), enlaza `~/.config`, `~/.local/bin` y las
+entradas del lanzador de `~/.local/share/applications` al repo
 (así un `git pull` se nota al momento), descarga el fondo si la máquina no
-tiene `~/.config/hypr/hyprpaper.conf`, activa los servicios de usuario, ajusta
+tiene `~/.config/hypr/hyprpaper.conf`, activa los servicios de usuario y
+`avahi-daemon` (para el espejo del iPhone), ajusta
 la memoria y pone fish como shell. De la memoria se ocupan tres cosas: earlyoom
 (si se agota la RAM mata antes el navegador y las apps Electron que Hyprland;
 `/etc/default/earlyoom`), `/etc/sysctl.d/99-zram.conf` (swappiness 180 y el

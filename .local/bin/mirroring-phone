@@ -1,0 +1,54 @@
+#!/usr/bin/env bash
+# El espejo del iPhone en el escritorio, por AirPlay (UxPlay).
+#
+# Bajo demanda: la primera vez enciende el receptor y la siguiente lo apaga.
+# Con el receptor encendido, en el iPhone: Centro de control → Duplicar
+# pantalla → el nombre de este equipo. Los dos tienen que estar en la misma
+# red, y avahi-daemon activo para que el iPhone lo encuentre (setup.sh lo
+# deja así). Sólo se ve: iOS no deja manejar el móvil desde el ordenador.
+#
+# No se queda encendido siempre a propósito: mientras escucha, cualquiera en
+# la misma wifi (la de clase, la de un bar) ve el equipo como pantalla AirPlay.
+#
+# Lo abre la entrada «Mirroring Phone» del lanzador
+# (~/.local/share/applications/mirroring-phone.desktop).
+
+set -uo pipefail
+
+app="Mirroring Phone"
+nombre=$(hostnamectl hostname 2>/dev/null || uname -n)
+log="$HOME/.local/state/mirroring-phone.log"
+
+if pgrep -x uxplay >/dev/null; then
+	# Ya estaba encendido: se apaga (y con él, la ventana del espejo si la hay).
+	pkill -x uxplay
+	notify-send -a "$app" -i phone "$app" "Receptor apagado"
+	exit 0
+fi
+
+if ! command -v uxplay >/dev/null; then
+	notify-send -a "$app" -u critical "$app" "Falta UxPlay: yay -S uxplay (o setup.sh)"
+	exit 1
+fi
+if ! systemctl is-active --quiet avahi-daemon; then
+	notify-send -a "$app" -u critical "$app" \
+		"avahi-daemon está parado y el iPhone no verá el equipo: sudo systemctl enable --now avahi-daemon"
+	exit 1
+fi
+
+mkdir -p "$(dirname "$log")"
+# -n y -nh: el iPhone lo ve con el nombre del equipo tal cual, sin el
+# «@host» que UxPlay añade por defecto.
+uxplay -n "$nombre" -nh >"$log" 2>&1 &
+pid=$!
+disown
+
+# Si falla al arrancar (un puerto ocupado, la red caída), muere enseguida.
+sleep 1
+if ! kill -0 "$pid" 2>/dev/null; then
+	notify-send -a "$app" -u critical "$app" "UxPlay no arrancó; mira $log"
+	exit 1
+fi
+
+notify-send -a "$app" -i phone "$app" \
+	"Receptor encendido. En el iPhone: Duplicar pantalla → $nombre"
