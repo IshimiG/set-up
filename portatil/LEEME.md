@@ -67,8 +67,10 @@ alguien manda una notificación antes de que la barra esté en pie.
 
 Se dejó a propósito:
 
-- `ydotool.service` (unidad del paquete, activa) y los `mirroring-phone*` de
-  `~/.local/bin`, que siguen siendo la forma de usar el espejo del móvil.
+- `ydotool.service` (unidad del paquete, activa). Lo usaban los
+  `mirroring-phone*` de scrcpy de `~/.local/bin`, que el 2026-12-07 se
+  apartaron a `~/.local/share/set-up-apartado/` al cambiar a un iPhone: el
+  espejo nuevo es común (`.local/bin/mirroring-phone`, con UxPlay).
 - La función `hyprdots`/`pushHyprDots` de `~/.bashrc` apunta al repo movido;
   ya no sirve.
 - Todavía en uso: `~/.config/uwsm` (la sesión arranca con uwsm), el autologin
