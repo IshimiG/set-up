@@ -1,0 +1,10 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=Mirroring Phone
+Comment=Ver la pantalla del iPhone por AirPlay (enciende o apaga el receptor)
+Exec=sh -c "exec ~/.local/bin/mirroring-phone"
+Icon=phone
+Terminal=false
+Categories=Utility;
+Keywords=iphone;airplay;espejo;móvil;pantalla;uxplay;
