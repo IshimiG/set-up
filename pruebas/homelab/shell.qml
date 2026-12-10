@@ -96,15 +96,6 @@ FloatingWindow {
 
     TestEvent { id: ev }
 
-    // Los pasos de Notas (fase 5), en su fichero (PasosNotas.qml, al lado).
-    PasosNotas {
-        id: pasosNotas
-        v: ventana
-        api: apiFalsa
-        zona: envoltura
-        shell: falso
-    }
-
     // Los pasos del orden de las secciones (PasosOrden.qml, al lado).
     PasosOrden {
         id: pasosOrden
@@ -491,8 +482,8 @@ FloatingWindow {
             ventana.comprobar(ventana.tiene("martes 20 de octubre · semana 43"), "el Inicio enseña la fecha y la semana de la API");
             ventana.comprobar(ventana.tiene("8 de 9 en marcha · 1 con problemas · 2 alertas sin ver"), "el Inicio enseña el servidor y las alertas sin ver en una línea");
             ventana.comprobar(ventana.tiene("34 %"), "el Inicio enseña el porcentaje de la meta");
-            ventana.comprobar(ventana.tiene("Entrega de prueba con fecha") && ventana.tiene("Revisar la copia de seguridad") && ventana.tiene("Tarea en otra nota"), "el Inicio enseña las tareas de la API");
-            ventana.comprobar(ventana.tiene("vencida hace 2 días") && ventana.tiene("vencida ayer") && ventana.tiene("vencida hace 3 días"), "las tareas enseñan su «cuando»");
+            ventana.comprobar(ventana.tiene("Entrega de prueba con fecha") && ventana.tiene("Revisar la copia de seguridad"), "el Inicio enseña las tareas de la API");
+            ventana.comprobar(ventana.tiene("vencida hace 2 días") && ventana.tiene("vencida hace 3 días"), "las tareas enseñan su «cuando»");
             ventana.comprobar(ventana.tiene("Contenedor caído: caddy") && ventana.tiene("Disco al 85 % en /srv") && ventana.tiene("hace 12 min"), "el Inicio enseña las alertas abiertas con su título y desde cuándo");
             ventana.comprobar(ventana.porNombre("botonVista").length === 2, "«Vista» sólo en las alertas sin ver");
             ventana.comprobar(!ventana.tiene("datos de prueba") && !ventana.tiene("Todo esto es de prueba"), "ya no queda el texto de datos de prueba");
@@ -507,11 +498,11 @@ FloatingWindow {
             ev.mouseMove(envoltura, 350, 450, -1, Qt.NoButton, Qt.NoModifier);
         }]],
         // Las casillas de las tareas de Inicio: marcan y desmarcan como las de
-        // Tareas (marcarTarea con el id de la tarea), menos las de otras notas.
+        // Tareas (marcarTarea con el id de la tarea).
         [[50, () => {
-            ventana.comprobar(ventana.igual(ventana.textosInicio(), ["Entrega de prueba con fecha", "Tarea en otra nota", "Revisar la copia de seguridad", "Pausada que venció"]), "Inicio: una tarjeta por tarea vencida o de hoy", JSON.stringify(ventana.textosInicio()));
+            ventana.comprobar(ventana.igual(ventana.textosInicio(), ["Entrega de prueba con fecha", "Revisar la copia de seguridad", "Pausada que venció"]), "Inicio: una tarjeta por tarea vencida o de hoy", JSON.stringify(ventana.textosInicio()));
             const con = ventana.porNombre("tarjetaInicio").filter(t => ventana.hijo(t, "casillaInicio") !== null).map(t => t.modelData.texto);
-            ventana.comprobar(ventana.igual(con, ["Entrega de prueba con fecha", "Revisar la copia de seguridad", "Pausada que venció"]), "  las de la nota llevan casilla; la de otra nota no (no se marca desde el cajón, como en la web)", JSON.stringify(con));
+            ventana.comprobar(ventana.igual(con, ["Entrega de prueba con fecha", "Revisar la copia de seguridad", "Pausada que venció"]), "  y todas llevan casilla (todas salen de /api/tareas)", JSON.stringify(con));
             const t = ventana.tarjetaInicio("Entrega de prueba con fecha");
             ventana.escrituras0 = apiFalsa.escrituras.length;
             ventana.idInicio = t.modelData.id;
@@ -524,7 +515,7 @@ FloatingWindow {
             const t = ventana.tarjetaInicio("Entrega de prueba con fecha");
             const c = t ? ventana.hijo(t, "casillaInicio") : null;
             ventana.comprobar(!!c && c.marcada && t.modelData.cuando === "hecha hoy" && t.index === 0, "  y la tarjeta se queda en su sitio, marcada, para poder deshacerlo", t ? JSON.stringify(t.modelData) + " en " + t.index : "no está");
-            ventana.comprobar(ventana.igual(ventana.textosInicio(), ["Entrega de prueba con fecha", "Tarea en otra nota", "Revisar la copia de seguridad", "Pausada que venció"]), "  y las demás siguen como estaban", JSON.stringify(ventana.textosInicio()));
+            ventana.comprobar(ventana.igual(ventana.textosInicio(), ["Entrega de prueba con fecha", "Revisar la copia de seguridad", "Pausada que venció"]), "  y las demás siguen como estaban", JSON.stringify(ventana.textosInicio()));
             ventana.captura("4b-inicio-hecha");
         }]],
         [[300, () => {
@@ -540,10 +531,8 @@ FloatingWindow {
             const av = ventana.uno("textoAviso");
             ventana.comprobar(av === null, "  sin ningún aviso", av ? av.text : "");
             ventana.escrituras0 = apiFalsa.escrituras.length;
-            ventana.clic(ventana.tarjetaInicio("Tarea en otra nota"));
         }]],
         [[300, () => {
-            ventana.comprobar(apiFalsa.escrituras.length === ventana.escrituras0, "Inicio: un clic en la de otra nota no escribe nada");
             apiFalsa.tareasOcupado = true;
             ventana.clic(ventana.hijo(ventana.tarjetaInicio("Revisar la copia de seguridad"), "casillaInicio"));
         }]],
@@ -555,7 +544,7 @@ FloatingWindow {
         }]],
         [[500, () => {
             const av = ventana.uno("textoAviso");
-            ventana.comprobar(apiFalsa.escrituras.length === ventana.escrituras0 + 1 && !!av && av.text.indexOf("La nota cambió") === 0, "Inicio: un 409 avisa abajo", av ? av.text : "sin aviso");
+            ventana.comprobar(apiFalsa.escrituras.length === ventana.escrituras0 + 1 && !!av && av.text.indexOf("La tarea cambió") === 0, "Inicio: un 409 avisa abajo", av ? av.text : "sin aviso");
             const t = ventana.tarjetaInicio("Cambiada desde Obsidian");
             ventana.comprobar(!!t && !t.modelData.hecha && ventana.tarjetaInicio("Revisar la copia de seguridad") === null && apiFalsa.tareas.secciones[0].tareas[0].hecha === false, "  y la tarjeta trae lo de fuera, sin marcar nada", JSON.stringify(ventana.textosInicio()));
             ventana.captura("4c-inicio-conflicto");
@@ -885,7 +874,7 @@ FloatingWindow {
         [[500, () => {
             ventana.comprobar(apiFalsa.escrituras.length === ventana.escrituras0 + 1, "(se intentó la escritura)");
             const av = ventana.uno("textoAviso");
-            ventana.comprobar(!!av && av.text.indexOf("La nota cambió") === 0, "un 409 enseña un aviso corto abajo", av ? av.text : "sin aviso");
+            ventana.comprobar(!!av && av.text.indexOf("La tarea cambió") === 0, "un 409 enseña un aviso corto abajo", av ? av.text : "sin aviso");
             ventana.comprobar(apiFalsa.tareas.secciones[2].tareas[0].hecha === false, "  y no marca nada");
             ventana.comprobar(ventana.tiene("Cambiada desde Obsidian"), "  y la lista recargada trae lo que cambió fuera");
             ventana.captura("13-tareas-conflicto");
@@ -906,7 +895,7 @@ FloatingWindow {
         [[500, () => {
             const e = ventana.uno("editorTexto");
             ventana.comprobar(apiFalsa.tareas.secciones[0].tareas[0].texto === "Cambiada desde Obsidian", "un 409 al guardar el editor no deja lo escrito en el servidor");
-            ventana.comprobar(ventana.uno("textoAviso") !== null && ventana.uno("textoAviso").text.indexOf("La nota cambió") === 0, "  y avisa");
+            ventana.comprobar(ventana.uno("textoAviso") !== null && ventana.uno("textoAviso").text.indexOf("La tarea cambió") === 0, "  y avisa");
             ventana.tecla(Qt.Key_Escape);
         }]],
         // =====================================================================
@@ -1561,7 +1550,6 @@ FloatingWindow {
             ventana.comprobar(ventana.textoAviso() === "Esa línea ya no está en el Registro" && ventana.porNombre("detalleRegistro").length === 0, "si la línea ya no está, lo dice", ventana.textoAviso());
             apiFalsa.alertas = apiFalsa.alertas.map(a => a.id === "a2" ? Object.assign({}, a, { entrada: 7 }) : a);
         }]],
-        pasosNotas.pasos,
         // =====================================================================
         // Fase 5: Finanzas
         // =====================================================================

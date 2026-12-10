@@ -73,7 +73,11 @@ choca.
   Servidor con los contenedores en vivo, las acciones de Docker (escribiendo el
   nombre cuando hace falta), los logs y el consumo, el Registro, y Notas: las
   notas del vault como página, sólo para leer, con un Markdown propio, los
-  `[[enlaces]]` navegables y atrás y adelante) y `shared` (la paleta).
+  `[[enlaces]]` navegables y atrás y adelante) y `shared` (la paleta). Desde el
+  2026-12-02 las acciones de contenedores y pilas y los logs en vivo vuelven al
+  cajón (la infraestructura ya no se manda a Glance, y «Ver en Glance» y
+  `HOMELAB_GLANCE_URL` desaparecen); la sección Notas ya no existe: las tareas
+  salen solo de `/api/tareas`.
 - `.config/systemd/user/notificaciones.*`: el latido de los recordatorios.
 - `.local/bin/launch-or-focus`: enfoca una ventana o lanza la app.
 - `.local/bin/mirroring-phone` y su entrada «Mirroring Phone» del lanzador
